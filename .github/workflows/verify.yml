@@ -36,6 +36,6 @@ jobs:
       - name: Check UPSC schedule and browser workflows
         run: node tests/mission.cjs && node tests/mission-web.cjs
       - name: Playwright runtime and regression tests
-        run: node tests/web.cjs
+        run: node tests/web.cjs && node tests/cloud.cjs
       - name: Verify encrypted recovery, calculations and Finance workflows
         run: node tests/vault.cjs && node tests/finance.cjs && node tests/finance-web.cjs
