@@ -10,3 +10,7 @@ The cert, scenario, objective, activity and attempt kinds share one versioned ta
 ## Learning extension
 
 learning.sql adds forge_learning(owner, id, payload, version, changed) after certifications.sql. Plan-level reference data is public. Owner-scoped JSON rows store topic overrides, custom topics, dated skill assessments, lab records and study sessions. Composite ownership keys and the version trigger prevent stale replacement. Local data uses a separate skillforge-learning IndexedDB database. No destructive migration or automatic legacy import.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.

@@ -19,10 +19,10 @@ const sections = [
   },
   {
     id: "financials",
-    name: "Financials",
+    name: "Finance",
     image: "finance",
     icon: "M21 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h16V8m0 4h-6v4h6",
-    summary: "Income, expenses and savings",
+    summary: "Private vault · unlock to review",
     metrics: ["Income", "Expenses", "Savings"],
     areas: ["Income", "Expenses", "Savings"],
   },
@@ -45,6 +45,7 @@ function icon(section) {
 }
 
 function metrics(section) {
+  if (section.id === "financials") return '<dl><div><dt>Net worth</dt><dd>••••</dd></div><div><dt>Cash flow</dt><dd>••••</dd></div><div><dt>Goals</dt><dd>••••</dd></div></dl>';
   if (section.id === "upsc") return MissionUI.metrics();
   if (section.id === "technical") return summaryList();
   return `<dl>${section.metrics
@@ -79,6 +80,7 @@ function render() {
     : configured
       ? "Sign in"
       : "Local mode";
+  if (page === "financials") return Finance.render();
   if (page === "upsc") return MissionUI.render();
   if (page === "technical") return renderForge();
   document.querySelector("main").innerHTML = current
@@ -97,14 +99,14 @@ function render() {
   </div>`
     : `
   <div class="intro">
-    <div><div class="kicker">Overview</div><h1>Dashboard</h1></div>
+    <div><div class="kicker">Overview</div><h1>Personal Mission Control</h1></div>
     <time>${date}</time>
   </div>
   <div class="grid">${sections.map(card).join("")}</div>
   ${MissionUI.home()}
   <a class="homechart" href="./technical.html"><div><small>DEVOPS SKILLFORGE  ·  2027</small><h2>Technical learning plan ↗</h2><p>242 planned hours · ${stats(state.rows).percent}% of milestones complete</p></div>
   <div class="homebars">${syllabus.annual.map((m, i) => `<span class="q${Math.floor(i / 3)}" title="${m.title} · ${m.hours} h"><b>${m.hours}</b><i style="height:${m.hours * 2}px"></i>${monthNames[i].slice(0, 3)}</span>`).join("")}</div></a>
-  <p class="legend">A dash means there’s no data yet.</p>`;
+  <p class="legend">Financial values stay masked on Overview.</p>`;
 }
 const dialog = document.querySelector("dialog");
 const output = document.querySelector("output");

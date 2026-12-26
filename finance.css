@@ -1,0 +1,297 @@
+.finance {
+  --mint: #12816c;
+  --soft: color-mix(in srgb, var(--mint) 10%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+.finance .heading label,
+.finance .actions label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.finance .heading label input {
+  width: auto;
+}
+.finance .heading .kicker,
+.finance aside button[aria-current] {
+  color: var(--mint);
+}
+[data-theme="dark"] .finance {
+  --mint: #54d4ba;
+}
+.fstatus {
+  background: var(--soft);
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 9px 15px;
+  border-radius: 24px;
+}
+.flock,
+.fshell,
+.ftiles,
+.ffields {
+  display: grid;
+  gap: var(--space);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.flock {
+  margin-top: 26px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.fpanel,
+.ftile,
+.fshell aside,
+.fhero {
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  padding: var(--inset);
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fhero {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(130deg, #0b2845, #0d594f);
+  color: white;
+}
+.fhero:after {
+  content: "";
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 45px double #8de8ce20;
+  bottom: -160px;
+  right: -85px;
+  box-shadow: 0 0 0 22px #fff1;
+  pointer-events: none;
+}
+.fhero p,
+.fhero small {
+  color: #d6fff4;
+}
+.fhero small {
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.fhero h2 {
+  font-size: clamp(24px, 2.4vw, 36px);
+  margin: 18px 0 0;
+}
+.flock > * {
+  padding: clamp(20px, 3vw, 52px);
+}
+.fhidden {
+  margin-top: 32px;
+  font-size: 28px;
+  letter-spacing: 4px;
+}
+.flock .actions {
+  margin: 24px 0 16px;
+}
+.fshell {
+  grid-template-columns: 215px minmax(0, 1fr);
+  align-items: start;
+}
+.fshell aside {
+  padding: 10px;
+  position: sticky;
+  top: 12px;
+  max-height: 90vh;
+  overflow: auto;
+}
+.fshell aside button,
+.fshell aside summary {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  border: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  background: transparent;
+  font-weight: 600;
+}
+.fshell aside button:hover,
+.fshell aside button[aria-current] {
+  background: var(--soft);
+}
+.fshell aside details {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.fshell aside details button {
+  padding-left: 28px;
+}
+#fbody {
+  min-width: 0;
+  display: grid;
+  gap: var(--space);
+  grid-template-columns: minmax(0, 1fr);
+}
+.ftiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+.ftile strong {
+  display: block;
+  font-size: clamp(18px, 1.7vw, 28px);
+  letter-spacing: -0.04em;
+  margin: 7px 0;
+}
+.ftile {
+  border-top: 3px solid var(--mint);
+}
+.fpanel h2 {
+  margin-bottom: 12px;
+  font-size: 19px;
+}
+.fpanel h3 {
+  font-size: 16px;
+}
+.fpanel .actions {
+  gap: 8px;
+  margin-block: 12px;
+}
+.fnote {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 9px 0;
+}
+.fscroll {
+  overflow: auto;
+  max-height: 60vh;
+  border-radius: 10px;
+  margin-block: 12px;
+  border: 1px solid var(--line);
+}
+.fscroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+.fscroll th {
+  background: var(--tint);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.fscroll td,
+.fscroll th {
+  padding: 10px 12px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  min-width: 85px;
+}
+.fscroll td {
+  border-top: 1px solid var(--line);
+}
+.fscroll td:first-child {
+  font-weight: 600;
+}
+.fscroll td .actions {
+  margin: 0;
+}
+.fscroll tr:hover td {
+  background: var(--tint);
+}
+.fform,
+.ffields {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.fform {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fform label,
+.finance label {
+  margin: 0;
+  min-width: 0;
+}
+.fform input,
+.fform select,
+.finance input,
+.finance select {
+  min-width: 0;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.fform input[type="file"] {
+  padding: 8px;
+}
+dialog:has(.fform, .fscroll) {
+  width: min(780px, 94vw);
+  max-height: 88vh;
+}
+dialog:has(.fform) .flex {
+  margin-bottom: 12px;
+}
+#ffind,
+#preferences {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+#preferences label:has([type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#preferences input[type="checkbox"],
+.finance input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 900px) {
+  .flock,
+  .fshell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fshell aside {
+    position: static;
+    max-height: 250px;
+  }
+  .finance .heading label {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 560px) {
+  .ffields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finance .actions {
+    flex-wrap: wrap;
+  }
+  .fhidden {
+    font-size: 18px;
+  }
+  .finance button {
+    white-space: normal;
+    max-width: 100%;
+  }
+}
+@media print {
+  body[data-page="financials"] :is(header, aside, .heading, button, label, dialog, output) {
+    display: none !important;
+  }
+  .finance .fshell,
+  .finance #fbody,
+  .finance .fscroll {
+    display: block;
+    overflow: visible;
+    max-height: none;
+  }
+  .finance :is(td, th) {
+    font-size: 10pt;
+    min-width: 0;
+    padding: 3pt;
+  }
+  .finance tr {
+    break-inside: avoid;
+  }
+}

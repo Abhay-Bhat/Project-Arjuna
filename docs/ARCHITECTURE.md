@@ -33,3 +33,7 @@ Inspect the browser network panel for failures. A missing script usually means a
 5. How would you reduce database reads as a roadmap grows to thousands of milestones?
 
 Technical Plan loads the structured catalog before app.js and uses hash-based views. store.js retrieves roadmap data and loads independent learning and certification snapshots. learning.js reads local overrides, builds charts, and handles editing. The generated seed files contain reference content only. See CURRICULUM_SCHEMA.md and learning/curriculum.md.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
