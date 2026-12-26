@@ -295,3 +295,24 @@ dialog:has(.fform) .flex {
     break-inside: avoid;
   }
 }
+
+.fmore {
+  min-width: 0;
+}
+.fmore[open] {
+  display: grid;
+  gap: var(--space);
+}
+.fmore summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: 650;
+  padding: 12px 0;
+}
+.fmore > * + * {
+  margin-top: var(--space);
+}
+#fbody > .fpanel:first-child .fnote {
+  max-width: 80ch;
+  line-height: 1.6;
+}
