@@ -18,11 +18,14 @@ const fs = require("node:fs");
   await db.exec(fs.readFileSync("database.sql", "utf8"));
   await db.exec(fs.readFileSync("certifications.sql", "utf8"));
   await db.exec(fs.readFileSync("learning.sql", "utf8"));
+  await db.exec(fs.readFileSync("portfolio.sql","utf8"));
   const login = (n) =>
     db.exec(`set role authenticated; set app.uid='00000000-0000-0000-0000-00000000000${n}'`);
   const insert = `insert into forge_milestones(id,title,technology,description,criteria,evidence,priority,status,date,minutes,version)
     values ('track-1','Linux','Linux','','','','P0','Not started','2027-01-31',0,1)`;
   await login(1);
+  const share=(await db.query(`insert into recruiter_snapshots(document) values('{"schema":"engineering-1","items":[]}') returning handle`)).rows[0];
+  await db.exec(`update recruiter_snapshots set document='{"schema":"engineering-1","items":[{"title":"Linux"}]}' where handle='${share.handle}'`);
   await db.exec(
     `insert into forge_learning(id,version,payload) values('linux',1,'{"kind":"topic","title":"Kernel","minutes":15,"status":"Completed"}')`,
   );
@@ -51,6 +54,7 @@ const fs = require("node:fs");
     "Not started",
   );
   await login(2);
+  assert.equal((await db.query("select * from recruiter_snapshots")).rows.length,0);
   assert.equal((await db.query("select * from forge_learning")).rows.length, 0);
   assert.equal((await db.query("select * from forge_cert_records")).rows.length, 0);
   for (const table of ["forge_history", "forge_milestones"])
@@ -60,6 +64,13 @@ const fs = require("node:fs");
   await db.exec("set role anon");
   await assert.rejects(db.exec("select * from forge_milestones"));
   await assert.rejects(db.exec("select * from forge_cert_records"));
+  await assert.rejects(db.exec("select * from recruiter_snapshots"));
+  const read=async()=> (await db.query("select read_portfolio($1) as data",[share.handle])).rows[0].data;
+  assert.equal((await read()).items[0].title,"Linux");
+  await login(1);
+  await db.exec("delete from recruiter_snapshots");
+  await db.exec("set role anon");
+  assert.equal(await read(),null);
   await db.close();
   console.log("PostgreSQL isolation, history, constraints and conflict tests passed");
 })();

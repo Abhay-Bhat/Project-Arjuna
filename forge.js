@@ -85,7 +85,7 @@ function renderForge() {
     <div class="flex heading"><div><div class="kicker">Technical plan &nbsp; / &nbsp; 2027</div>
       <h1>DevOps SkillForge</h1></div>
       <div class="actions"><span id="sync">${escapeText(state.mode)}</span>
-      <a class="certlink" href="#certifications">Certifications →</a><button id="backup">Import / export</button><button id="add" class="primary">＋ Milestone</button></div></div>
+      <a class="certlink" href="#certifications">Certifications →</a><button id="shareWork">Portfolio</button><button id="backup">Import / export</button><button id="add" class="primary">＋ Milestone</button></div></div>
     <div class="planNav">${workspaceNav("roadmap")}<button id="toggleCharts" aria-controls="charts" aria-expanded="${!view.hideCharts}">${view.hideCharts ? "Show" : "Hide"} charts</button></div>
     <div id="charts" class="insights" ${view.hideCharts ? "hidden" : ""}>
     ${dashboardCharts(`
@@ -125,6 +125,7 @@ function renderForge() {
   bindDashboard(main);
   main.querySelector("#add").onclick = () => editMilestone();
   main.querySelector("#focus").onclick = () => editMilestone(objective);
+  main.querySelector("#shareWork").onclick = preparePortfolio;
   main.querySelector("#backup").onclick = backup;
   main.querySelectorAll("[data-month]").forEach(
     (b) =>

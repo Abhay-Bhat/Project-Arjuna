@@ -37,3 +37,9 @@ Run npm ci --ignore-scripts --no-audit, npx playwright install chromium and npm 
 ## SkillForge curriculum v1
 
 Open Technical Plan for charts, curriculum, skills, study time, labs and exam mapping. Review the [light](docs/skillforge-light.png) and [dark](docs/skillforge-dark.png) previews. See [User guide](docs/USER_GUIDE.md) and [deployment](docs/DEPLOYMENT.md). For an existing cloud installation apply learning.sql once after certifications.sql. Local browsing needs no migration. Publish the new runtime files including learning.js, workspace.css, curriculum.js, syllabus.js, alignment.js and assets/logos. Technology marks are bundled from [Devicon](https://github.com/devicons/devicon) under the [included license](assets/logos/LICENSE).
+
+## Recruiter highlights
+
+Open Technical Plan and choose Portfolio. Select the completed work you want to share, review each title and description, and download selected.json for the separate portfolio. Keep the file and résumé outside this repository.
+
+For optional cloud publishing, apply portfolio.sql to the same Supabase project and sign in. Publishing replaces the entire public selection. Anyone with the handle can read it. Removing it stops future cloud reads but cannot recall downloads or remove a separately hosted PDF.
