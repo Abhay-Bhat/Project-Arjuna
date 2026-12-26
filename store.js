@@ -1,3 +1,11 @@
+const monthNames = Array.from({ length: 12 }, (_, m) =>
+  new Date(2027, m, 1).toLocaleString("en", { month: "long" }),
+);
+const escapeText = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
 const table = "forge_milestones";
 const keyFields = [
   "id",
@@ -30,6 +38,7 @@ function queueRefresh() {
 }
 
 function mergeRows(records) {
+  if (!usesTechnical()) return [];
   const map = new Map(initialRoadmap.map((item) => [item.id, item]));
   for (const row of records) map.set(row.id, row);
   return [...map.values()].sort(
@@ -86,24 +95,27 @@ async function cloudRows(query) {
     if (data.length < 250) return rows;
   }
 }
+const usesTechnical = () => page === "technical" || page === "index";
 async function refresh() {
   const generation = state.generation;
   const reading = ++readNumber;
   const account = state.account;
   let rows = [];
-  if (account) {
+  if (usesTechnical() && account) {
     rows = await cloudRows(() =>
       client.from(table).select("*").eq("owner", account.id).order("id"),
     );
-  } else if (db) {
+  } else if (usesTechnical() && db) {
     rows = await localRead("items");
   }
-  const [center, learning] =
-    page === "technical"
-      ? await Promise.all([readCenter(account), readLearning(account)])
-      : [null, null];
+  const missionPage = page === "upsc" || page === "index";
+  const mission = missionPage ? await MissionUI.read(account) : null;
+  const [center, learning] = usesTechnical()
+    ? await Promise.all([readCenter(account), readLearning(account)])
+    : [null, null];
   if (generation !== state.generation || reading !== readNumber) return;
   if (account && subscribed) syncStatus("Live");
+  state.mission = mission;
   state.center = center;
   state.learning = learning;
   state.rows = mergeRows(rows);
@@ -174,6 +186,7 @@ function accountChanged(account) {
     centerView.selected = null;
     centerView.filters = {};
   }
+  state.mission = null;
   state.center = null;
   state.learning = null;
   state.account = account;
@@ -182,40 +195,31 @@ function accountChanged(account) {
   syncStatus(account ? "Connecting" : "Preview");
   render();
   if (!account) return;
-  channel = client
-    .channel("plan-" + account.id)
-    .on(
+  channel = client.channel("plan-" + account.id);
+  if (usesTechnical())
+    for (const name of [table, "forge_cert_records", "forge_learning"]) {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: name, filter: "owner=eq." + account.id },
+        () => {
+          if (state.generation === generation) queueRefresh();
+        },
+      );
+    }
+  if (page === "upsc" || page === "index")
+    channel.on(
       "postgres_changes",
-      { event: "*", schema: "public", table, filter: "owner=eq." + account.id },
+      { event: "*", schema: "public", table: "mission_records", filter: "owner=eq." + account.id },
       () => {
         if (state.generation === generation) queueRefresh();
       },
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "forge_cert_records",
-        filter: "owner=eq." + account.id,
-      },
-      () => {
-        if (page === "technical" && state.generation === generation) queueRefresh();
-      },
-    )
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "forge_learning", filter: "owner=eq." + account.id },
-      () => {
-        if (page === "technical" && state.generation === generation) queueRefresh();
-      },
-    )
-    .subscribe((status) => {
-      if (state.generation !== generation) return;
-      subscribed = status === "SUBSCRIBED";
-      syncStatus(subscribed ? "Syncing" : "Reconnecting");
-      if (status === "SUBSCRIBED") reloadData();
-    });
+    );
+  channel.subscribe((status) => {
+    if (state.generation !== generation) return;
+    subscribed = status === "SUBSCRIBED";
+    syncStatus(subscribed ? "Syncing" : "Reconnecting");
+    if (status === "SUBSCRIBED") reloadData();
+  });
   reloadData();
 }
 async function connectStore() {
@@ -262,3 +266,48 @@ window.addEventListener("pageshow", (event) => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && (state.account || db)) reloadData();
 });
+const capacityStore = (() => {
+  let storage;
+  async function read(account) {
+    try {
+      let rows = [];
+      if (account)
+        rows = await cloudRows(() =>
+          client.from("mission_records").select("*").eq("owner", account.id).order("id"),
+        );
+      else if (db) {
+        storage ??= await localDatabase("arjuna-mission");
+        rows = await localRead("items", undefined, storage);
+      }
+      return {
+        data: Object.fromEntries(
+          rows.map((r) => [r.id, { ...r.payload, id: r.id, version: r.version }]),
+        ),
+      };
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+  async function save(data, generation) {
+    if (generation !== state.generation) throw Error("Account changed");
+    const { id, version = 0, ...payload } = data;
+    if (state.account) {
+      const owner = state.account.id,
+        table = client.from("mission_records"),
+        r = { owner, id, version: version + 1, payload };
+      const { data: rows, error } = await (
+        version
+          ? table.update(r).eq("owner", owner).eq("id", id).eq("version", version)
+          : table.insert(r)
+      ).select("id");
+      if (error && error.code !== "23505") throw error;
+      if (!rows?.length) {
+        await refresh();
+        throw Error(conflict);
+      }
+    } else if (storage && !configured) await localSave({ id, version, payload }, storage);
+    else throw Error("Sign in or wait for storage.");
+    await refresh();
+  }
+  return { read, save };
+})();

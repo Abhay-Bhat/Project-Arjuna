@@ -13,7 +13,7 @@ const sections = [
     name: "UPSC",
     image: "upsc",
     icon: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
-    summary: "Subjects, study time and revision",
+    summary: "Mission 2028 · GS and Sociology",
     metrics: ["Subjects", "Study hours", "Revisions"],
     areas: ["Subjects", "Study plan", "Revision"],
   },
@@ -45,6 +45,7 @@ function icon(section) {
 }
 
 function metrics(section) {
+  if (section.id === "upsc") return MissionUI.metrics();
   if (section.id === "technical") return summaryList();
   return `<dl>${section.metrics
     .map(
@@ -78,12 +79,11 @@ function render() {
     : configured
       ? "Sign in"
       : "Local mode";
+  if (page === "upsc") return MissionUI.render();
   if (page === "technical") return renderForge();
   document.querySelector("main").innerHTML = current
     ? `
-  <a class="back" href="./index.html">← Dashboard</a>
-  <h1>${current.name}</h1>
-  <p>${current.summary}</p>
+  <div class="flex heading"><div><div class="kicker">Personal finance</div><h1>${current.name}</h1></div><a class="back" href="./index.html">← Dashboard</a></div>
   <section class="panel ${current.id}" aria-label="Summary">${metrics(current)}</section>
   <div class="grid">
     ${current.areas
@@ -100,9 +100,10 @@ function render() {
     <div><div class="kicker">Overview</div><h1>Dashboard</h1></div>
     <time>${date}</time>
   </div>
+  <div class="grid">${sections.map(card).join("")}</div>
+  ${MissionUI.home()}
   <a class="homechart" href="./technical.html"><div><small>DEVOPS SKILLFORGE  ·  2027</small><h2>Technical learning plan ↗</h2><p>242 planned hours · ${stats(state.rows).percent}% of milestones complete</p></div>
   <div class="homebars">${syllabus.annual.map((m, i) => `<span class="q${Math.floor(i / 3)}" title="${m.title} · ${m.hours} h"><b>${m.hours}</b><i style="height:${m.hours * 2}px"></i>${monthNames[i].slice(0, 3)}</span>`).join("")}</div></a>
-  <div class="grid">${sections.map(card).join("")}</div>
   <p class="legend">A dash means there’s no data yet.</p>`;
 }
 const dialog = document.querySelector("dialog");

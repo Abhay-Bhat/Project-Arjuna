@@ -37,6 +37,19 @@ const fs = require("node:fs");
   await db.exec("update forge_cert_records set version=2");
   await assert.rejects(db.exec("update forge_cert_records set version=3,payload='{}'"));
   await db.exec(insert);
+  await db.exec("reset role");
+  await db.exec(fs.readFileSync("mission.sql","utf8"));
+  await login(1);
+  await db.exec(`insert into mission_records(id,version,payload) values('plan',1,'{"kind":"plan"}')`);
+  await assert.rejects(db.exec("update mission_records set version=1"));
+  await login(2);
+  assert.equal((await db.query("select * from mission_records")).rows.length,0);
+  await db.exec("reset role");
+  await db.exec(fs.readFileSync("mission-down.sql","utf8"));
+  assert.equal((await db.query("select * from mission_records_archive")).rows.length,1);
+  await login(1);
+  for(const table of ["forge_learning","forge_cert_records","forge_milestones"])
+    assert.equal((await db.query("select * from "+table)).rows.length,1);
   await assert.rejects(db.exec(insert));
   await db.exec("update forge_milestones set status='Completed', version=2 where version=1");
   assert.equal(
