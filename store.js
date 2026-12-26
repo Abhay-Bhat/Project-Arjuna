@@ -22,7 +22,14 @@ const keyFields = [
   "version",
 ];
 const clean = (row) => Object.fromEntries(keyFields.map((k) => [k, row[k]]));
-const configured = Boolean(cloudConfig.url && cloudConfig.publishableKey);
+// Existing local study data stays available until this browser opts into cloud sign-in.
+// Finance keeps its original local identity and never loads the cloud SDK.
+const studyCloud = document.body.dataset.page !== "financials" &&
+  Boolean(cloudConfig.url && cloudConfig.publishableKey);
+const authKey = "arjuna-skillforge-auth";
+const requestLogin = studyCloud && sessionStorage.getItem("arjuna-open-login") === "yes";
+const configured = studyCloud && (requestLogin || Boolean(localStorage.getItem(authKey)) ||
+  new URLSearchParams(location.search).has("code"));
 const state = { rows: [], account: null, mode: "Loading", generation: 0 };
 const conflict = "A newer revision exists. Compare it below before saving.";
 let db,
@@ -227,7 +234,7 @@ async function connectStore() {
   state.rows = mergeRows([]);
   render();
   if (!configured) {
-    if (cloudConfig.url || cloudConfig.publishableKey)
+    if (Boolean(cloudConfig.url) !== Boolean(cloudConfig.publishableKey))
       throw Error("Cloud configuration incomplete.");
     if(page==="financials"){syncStatus("Local vault");return}
     db = await localDatabase();
@@ -249,12 +256,16 @@ async function connectStore() {
     document.head.append(script);
   });
   client = window.supabase.createClient(cloudConfig.url, cloudConfig.publishableKey, {
-    auth: { storageKey: "arjuna-skillforge-auth", flowType: "pkce" },
+    auth: { storageKey: authKey, flowType: "pkce" },
   });
   client.auth.onAuthStateChange((event, session) => {
     setTimeout(() => {
       accountChanged(session?.user || null);
       if (event === "PASSWORD_RECOVERY") showAccount("change");
+      if (event === "INITIAL_SESSION" && requestLogin) {
+        sessionStorage.removeItem("arjuna-open-login");
+        if (!session) showAccount();
+      }
     }, 0);
   });
 }
