@@ -77,7 +77,7 @@ const date = new Intl.DateTimeFormat("en", {
 function render() {
   document.querySelector("#account").textContent = state.account
     ? "Account"
-    : configured
+    : studyCloud
       ? "Sign in"
       : "Local mode";
   if (page === "financials") return Finance.render();
@@ -139,17 +139,29 @@ function modal(title, body) {
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
+function useLocal() {
+  sessionStorage.removeItem("arjuna-open-login");
+  location.replace(location.pathname + location.hash);
+}
 function showAccount(action = "login") {
+  if (studyCloud && !configured) {
+    sessionStorage.setItem("arjuna-open-login","yes");
+    location.reload();
+    return;
+  }
   if (!configured) {
     modal(
       "Local workspace",
       `<p>Changes stay in this browser. Export a backup before clearing site data or switching devices.</p>
-      <p>For sign-in and live sync, configure Supabase in config.js and apply database.sql as described in the README. You can then import your local backup.</p>`,
+      <p>${page === "financials" ? "Finance stays encrypted on this device. Open Home, Technical Plan or UPSC to sign in for study sync." : "Cloud sign-in is unavailable in this installation."}</p>`,
     );
     return;
   }
-  if (!client)
-    return notify("Account service unavailable. Check your connection and configuration.");
+  if (!client) {
+    modal("Cloud unavailable", "<p>Check your connection or return to this browser’s local study records.</p><button id='useLocal'>Use local mode</button>");
+    dialog.querySelector("#useLocal").onclick = useLocal;
+    return;
+  }
   if (state.account && action !== "change") {
     modal(
       "Account",
@@ -163,6 +175,7 @@ function showAccount(action = "login") {
       else {
         dialog.close();
         accountChanged(null);
+        useLocal();
       }
     };
     return;
@@ -175,13 +188,14 @@ function showAccount(action = "login") {
   };
   modal(
     actions[action],
-    `<form id="auth">
+    `${action === "login" ? "<p>Sync Technical and UPSC with your Project Arjuna account. Existing local records stay separate. Finance stays on this device.</p>" : ""}<form id="auth">
     ${action === "change" ? "" : '<label>Email<input name="email" type="email" autocomplete="email" required></label>'}
     ${action === "reset" ? "" : `<label>Password<input type="password" name="password" required minlength="${action === "login" ? 1 : 12}" autocomplete="${action === "login" ? "current" : "new"}-password"></label>`}
     ${["register", "change"].includes(action) ? "<p>Use at least 12 characters.</p>" : ""}
     <button class="primary">${actions[action]}</button>
-    </form><div class="actions">${action === "login" ? '<button data-account="register">Create account</button><button data-account="reset">Forgot password?</button>' : '<button data-account="login">Back</button>'}</div>`,
+    </form><div class="actions">${action === "login" ? '<button data-account="register">Create account</button><button data-account="reset">Forgot password?</button><button id="useLocal">Use local mode</button>' : '<button data-account="login">Back</button>'}</div>`,
   );
+  if (action === "login") dialog.querySelector("#useLocal").onclick = useLocal;
   dialog
     .querySelectorAll("[data-account]")
     .forEach((b) => (b.onclick = () => showAccount(b.dataset.account)));

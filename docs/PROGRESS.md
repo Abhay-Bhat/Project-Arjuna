@@ -49,3 +49,9 @@ Finance now suggests an action based on existing accounts and dated balances. Th
 ## Finance section guide and record removal
 
 Added a linked guide and inline instructions for every Finance record type. Previous archived rows appear in Trash using the existing deletion marker. Single and selected deletion, restoration and explicit permanent removal use the existing encrypted transaction, dependency validation and audit flow. No migration. Synthetic Playwright cases cover guide completeness, navigation, linked record protection, cancellation, exclusion from savings, restoration and permanent removal confirmation.
+
+## Supabase study workspace
+
+Verified an empty application baseline and tested encrypted recovery in isolated PostgreSQL before the additive production migration. Installed the milestone, history, learning, certification and mission tables. Catalog verification returned five RLS tables, five policies, no anonymous table read grants and four publication entries. Email confirmation and a 12-character minimum are enabled. Production redirects target the deployed site and technical.html. No Finance or portfolio tables were deployed.
+
+The public browser config contains only the project endpoint and publishable key. Sign-in is opt-in and Finance bypasses the cloud client. tests/cloud.cjs exercises simulated login, owner-filtered reads and subscriptions, local return and Finance isolation. The real SDK and public auth settings were checked separately. Actual email delivery, authenticated persistence and two-device Realtime still require a confirmed application account. No existing browser records were migrated.
