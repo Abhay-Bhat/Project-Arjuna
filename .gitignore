@@ -1,37 +1,17 @@
-# Dependencies
-node_modules/
-
-# Android build/copy artifacts — android/.gitignore covers build outputs;
-# these two are Android-specific credentials/generated files it doesn't.
-android/app/google-services.json
-www/
-
-# Firebase credentials — injected at deploy time via GitHub Actions secrets
-js/firebase-config.js
-
-# Local env file — import into Netlify dashboard, never commit
+# Local and private files
 .env
-
-# Personal financial data — never commit to a public repo
+.env.*
 *.xlsx
 *.xls
-~$*
-
-# Claude AI configuration
-.claude/
-
-# Test / scratch files
-test-*.html
-CALENDAR_FIX_SUMMARY.md
-
-# Playwright output
-test-results/
-playwright-report/
-
-# OS
+*.csv
+*.log
+*.tmp
 .DS_Store
 Thumbs.db
+.claude/
+node_modules/
+js/firebase-config.js
+android/app/google-services.json
 
-# Temp
-*.tmp
-*.log
+# Private planning context
+*.private.md

@@ -1,0 +1,10 @@
+*
+!*.html
+!styles.css
+!workspace.css
+!assets/logos/
+!assets/logos/*
+!*.js
+!assets/
+!assets/img/
+!assets/img/*.jpg

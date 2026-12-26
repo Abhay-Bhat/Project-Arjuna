@@ -1,0 +1,2 @@
+﻿# Decisions
+Retain the four existing Pages entry points. The technical workspace contains only engineering features. The other shell pages remain outside this scope. Use local SVG marks from Devicon v2.17.0 with the included license, plus original line symbols for non-branded areas. Use native HTML and SVG for charts. Keep public reference content separate from per-account learning data. Keep the current Supabase and local persistence paths to preserve progress. No new hosting dependency.

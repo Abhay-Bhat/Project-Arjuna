@@ -1,0 +1,216 @@
+const sections = [
+  {
+    id: "technical",
+    name: "Technical Plan",
+    image: "career",
+    icon: "m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18",
+    summary: "DevOps SkillForge · 2027 roadmap",
+    metrics: ["Annual progress", "Milestones completed", "Blocked"],
+    areas: ["Learning roadmap", "Skills", "Projects"],
+  },
+  {
+    id: "upsc",
+    name: "UPSC",
+    image: "upsc",
+    icon: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+    summary: "Subjects, study time and revision",
+    metrics: ["Subjects", "Study hours", "Revisions"],
+    areas: ["Subjects", "Study plan", "Revision"],
+  },
+  {
+    id: "financials",
+    name: "Financials",
+    image: "finance",
+    icon: "M21 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h16V8m0 4h-6v4h6",
+    summary: "Income, expenses and savings",
+    metrics: ["Income", "Expenses", "Savings"],
+    areas: ["Income", "Expenses", "Savings"],
+  },
+];
+
+const page = document.body.dataset.page;
+const current = sections.find((section) => section.id === page);
+const pages = [{ id: "index", name: "Home" }, ...sections];
+document.querySelector("nav").innerHTML = pages
+  .map(
+    ({ id, name }) =>
+      `<a href="./${id}.html" ${id === page ? 'aria-current="page"' : ""}>${name}</a>`,
+  )
+  .join("");
+
+function icon(section) {
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="${section.icon}"/>
+  </svg>`;
+}
+
+function metrics(section) {
+  if (section.id === "technical") return summaryList();
+  return `<dl>${section.metrics
+    .map(
+      (label) =>
+        `<div><dt>${label}</dt><dd><span aria-hidden="true">—</span><span class="sr">No data</span></dd></div>`,
+    )
+    .join("")}</dl>`;
+}
+
+function card(section) {
+  return `<a class="card ${section.id}" href="./${section.id}.html">
+    <img src="./assets/img/${section.image}.jpg" alt="">
+    <div class="content">
+      <div class="title">${icon(section)}<h2>${section.name}</h2><span class="arrow" aria-hidden="true">→</span></div>
+      <p>${section.summary}</p>
+      ${metrics(section)}
+    </div>
+  </a>`;
+}
+
+const date = new Intl.DateTimeFormat("en", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+}).format(new Date());
+
+function render() {
+  document.querySelector("#account").textContent = state.account
+    ? "Account"
+    : configured
+      ? "Sign in"
+      : "Local mode";
+  if (page === "technical") return renderForge();
+  document.querySelector("main").innerHTML = current
+    ? `
+  <a class="back" href="./index.html">← Dashboard</a>
+  <h1>${current.name}</h1>
+  <p>${current.summary}</p>
+  <section class="panel ${current.id}" aria-label="Summary">${metrics(current)}</section>
+  <div class="grid">
+    ${current.areas
+      .map(
+        (area) => `<section class="panel">
+      <h2>${area}</h2>
+      <p class="empty">No entries yet</p>
+    </section>`,
+      )
+      .join("")}
+  </div>`
+    : `
+  <div class="intro">
+    <div><div class="kicker">Overview</div><h1>Dashboard</h1></div>
+    <time>${date}</time>
+  </div>
+  <a class="homechart" href="./technical.html"><div><small>DEVOPS SKILLFORGE  ·  2027</small><h2>Technical learning plan ↗</h2><p>242 planned hours · ${stats(state.rows).percent}% of milestones complete</p></div>
+  <div class="homebars">${syllabus.annual.map((m, i) => `<span class="q${Math.floor(i / 3)}" title="${m.title} · ${m.hours} h"><b>${m.hours}</b><i style="height:${m.hours * 2}px"></i>${monthNames[i].slice(0, 3)}</span>`).join("")}</div></a>
+  <div class="grid">${sections.map(card).join("")}</div>
+  <p class="legend">A dash means there’s no data yet.</p>`;
+}
+const dialog = document.querySelector("dialog");
+const output = document.querySelector("output");
+const theme = document.querySelector("#theme");
+function setTheme(mode) {
+  document.documentElement.dataset.theme = mode;
+  theme.textContent = mode === "dark" ? "☀ Light" : "☾ Dark";
+}
+setTheme(
+  localStorage.getItem("arjuna-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
+);
+theme.onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("arjuna-theme", next);
+  setTheme(next);
+};
+let noticeTimer;
+function notify(message) {
+  clearTimeout(noticeTimer);
+  output.textContent = message;
+  output.hidden = false;
+  noticeTimer = setTimeout(() => (output.hidden = true), 5500);
+}
+function modal(title, body) {
+  dialog.innerHTML = `<div class="flex"><h2 id="dialogTitle">${escapeText(title)}</h2>
+    <button type="button" aria-label="Close" id="close">×</button></div>
+    ${body}<p role="alert" id="error"></p>`;
+  dialog.querySelector("#close").onclick = () => dialog.close();
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function showAccount(action = "login") {
+  if (!configured) {
+    modal(
+      "Local workspace",
+      `<p>Changes stay in this browser. Export a backup before clearing site data or switching devices.</p>
+      <p>For sign-in and live sync, configure Supabase in config.js and apply database.sql as described in the README. You can then import your local backup.</p>`,
+    );
+    return;
+  }
+  if (!client)
+    return notify("Account service unavailable. Check your connection and configuration.");
+  if (state.account && action !== "change") {
+    modal(
+      "Account",
+      `<p>${escapeText(state.account.email)}</p><p>${escapeText(state.mode)}</p>
+      <div class="actions"><button id="password">Change password</button><button id="logout">Sign out</button></div>`,
+    );
+    dialog.querySelector("#password").onclick = () => showAccount("change");
+    dialog.querySelector("#logout").onclick = async () => {
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) dialog.querySelector("#error").textContent = error.message;
+      else {
+        dialog.close();
+        accountChanged(null);
+      }
+    };
+    return;
+  }
+  const actions = {
+    login: "Sign in",
+    register: "Create account",
+    reset: "Send reset link",
+    change: "Update password",
+  };
+  modal(
+    actions[action],
+    `<form id="auth">
+    ${action === "change" ? "" : '<label>Email<input name="email" type="email" autocomplete="email" required></label>'}
+    ${action === "reset" ? "" : `<label>Password<input type="password" name="password" required minlength="${action === "login" ? 1 : 12}" autocomplete="${action === "login" ? "current" : "new"}-password"></label>`}
+    ${["register", "change"].includes(action) ? "<p>Use at least 12 characters.</p>" : ""}
+    <button class="primary">${actions[action]}</button>
+    </form><div class="actions">${action === "login" ? '<button data-account="register">Create account</button><button data-account="reset">Forgot password?</button>' : '<button data-account="login">Back</button>'}</div>`,
+  );
+  dialog
+    .querySelectorAll("[data-account]")
+    .forEach((b) => (b.onclick = () => showAccount(b.dataset.account)));
+  dialog.querySelector("form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const values = Object.fromEntries(new FormData(form));
+    const redirectTo = new URL("technical.html", location.href).href;
+    form.querySelector("button").disabled = true;
+    try {
+      const { data, error } = await {
+        login: () => client.auth.signInWithPassword(values),
+        register: () => client.auth.signUp({ ...values, options: { emailRedirectTo: redirectTo } }),
+        reset: () => client.auth.resetPasswordForEmail(values.email, { redirectTo }),
+        change: () => client.auth.updateUser(values),
+      }[action]();
+      if (error) throw error;
+      dialog.close();
+      notify(
+        action === "reset" || (action === "register" && !data.session)
+          ? "Check your email for the next step."
+          : "Account updated.",
+      );
+    } catch (error) {
+      dialog.querySelector("#error").textContent = error.message;
+    } finally {
+      form.querySelector("button").disabled = false;
+    }
+  };
+}
+document.querySelector("#account").onclick = () => showAccount();
+connectStore().catch((error) => {
+  syncStatus("Unavailable");
+  notify(error.message);
+});
