@@ -15,3 +15,14 @@ android/app/google-services.json
 
 # Private planning context
 *.private.md
+
+# Financial source documents, recovery files and key material
+*.vault
+*.seed
+*.key
+*.dpapi
+*.private.*
+Finance_Master_Plan.md
+Finance_Implementation_Spec.md
+Codex_Master_Prompt.md
+private/
