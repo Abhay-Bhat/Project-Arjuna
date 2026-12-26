@@ -25,3 +25,15 @@ Final local Playwright run passed including topic updates, skill validation, stu
 
 ## Responsive roadmap refinement
 Removed the fixed page width, grouped overview panels, added a chart toggle and shortened milestone and certification cards. Board lanes use available width and hide empty groups. Full details remain in the editors. No schema or saved-record changes. The Edge regression suite passed including 24 page-width combinations. Checked the board and timeline at eight widths from 320 to 2560 pixels. Policy, seed, database and certification checks passed. Updated the local previews. No deployment.
+
+## UPSC Mission 2028 · 26 December 2026
+
+Baseline on main was clean. The four static pages used app.js, styles.css, IndexedDB and optional Supabase. UPSC was an outline. Existing policy, Technical seed, PostgreSQL, certification and browser checks passed before integration, including 24 layout checks. The Technical rebuild retained 1,598 topics, 22 certifications and 242 planned hours.
+
+Added the [Mission planner](MISSION.md), shared capacity, study records, estimated calendar, optional cloud migration and rollback, versioned study seed, [coverage report](MISSION-COVERAGE.md) and CI checks. Tested locally with Edge and PGlite. No public deployment or remote database changes. Remaining verification includes 2028 rules, individual official subclauses and owned resource editions, private access and real cross-device cloud operation. Manual mentor sharing and private file links only.
+
+## Dashboard section boundaries
+
+Home combines both tracks. UPSC has its own agenda, weekly study limits, deadlines, analytics and exam previews. Technical Plan → Study log owns workplace entries and personal availability. Existing capacity records remain readable. All pages share layout tokens. Local browser checks cover section boundaries, cross-tab updates and matching navigation, content and heading positions at six widths. No remote changes.
+
+The standard release process now includes testing, committing, pushing, merging protected pull requests and verifying the deployed GitHub Pages site. The published configuration uses local storage unless a separate Supabase deployment is configured.

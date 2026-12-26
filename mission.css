@@ -1,0 +1,545 @@
+.mission {
+  margin-block: 24px;
+  overflow-wrap: anywhere;
+}
+.mission h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 42px);
+}
+.mission h2 {
+  font-size: 1.12rem;
+  margin: 0;
+}
+.mission small,
+.mission .msnote {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 7px 0;
+  line-height: 1.55;
+}
+.msline,
+.mstabs,
+.msdates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.mstabs {
+  justify-content: flex-start;
+  margin: 20px 0;
+  gap: 5px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.mstabs a,
+.mlink {
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.mstabs a[aria-current],
+.mstabs a:hover,
+.mlink {
+  color: var(--blue);
+  background: var(--tint);
+}
+.mlink {
+  display: inline-block;
+  margin: 8px 0;
+}
+.msgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 14px;
+  margin-block: 16px;
+  align-items: start;
+}
+.msbox,
+.msgrid article,
+.mshero {
+  padding: clamp(14px, 1.3vw, 24px);
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.msbox + .msbox {
+  margin-top: 16px;
+}
+.msgrid > .msbox {
+  margin: 0;
+}
+.mshero {
+  background: linear-gradient(115deg, #112956, #184776);
+  color: white;
+  padding: 26px;
+}
+.mshero small {
+  color: #b2dffa;
+}
+.msdates > div {
+  flex: 1 1 200px;
+  font-size: 0.85rem;
+}
+.msdates strong {
+  display: block;
+  font-size: clamp(19px, 1.6vw, 30px);
+  margin: 5px 0;
+  letter-spacing: -0.04em;
+}
+.mrow,
+.msphase,
+.mission details {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.mission summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mission .msline > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.mission button,
+.msform button {
+  white-space: normal;
+  max-width: 100%;
+  margin: 3px;
+  overflow-wrap: anywhere;
+}
+.mission input,
+.mission select,
+.msform input,
+.msform select {
+  max-width: 100%;
+  min-width: 0;
+}
+.mission progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 9px 0;
+  accent-color: #119e8a;
+}
+.msphase {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 3fr 1fr;
+  gap: 15px;
+  border-left: 4px solid #4777da;
+  padding-left: 12px;
+}
+.msphase.p4,
+.msphase.p5,
+.msphase.p6,
+.msphase.p7 {
+  border-left-color: #db9219;
+}
+.msphase.p9,
+.msphase.p10 {
+  border-left-color: #10a08d;
+}
+.mswarn {
+  background: #fff1cd;
+  color: #764407;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.mission button.chip {
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  color: var(--blue);
+  background: var(--tint);
+}
+.msform {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.msform .primary {
+  margin-top: 20px;
+}
+@media (max-width: 650px) {
+  .msphase {
+    grid-template-columns: 1fr;
+  }
+  .mstabs {
+    flex-wrap: nowrap;
+    overflow: auto;
+    justify-content: start;
+  }
+  .mstabs a {
+    white-space: nowrap;
+  }
+  .mission .msbox {
+    padding: 12px;
+  }
+  .mission .msdates {
+    gap: 14px;
+  }
+}
+
+.mstabs a {
+  padding: 8px 6px;
+}
+.mshero {
+  margin-bottom: 16px;
+}
+.msgrid > .msbox {
+  height: 100%;
+}
+.msplot {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  margin: 14px 0;
+}
+.msplot button {
+  display: grid;
+  justify-items: center;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  gap: 4px;
+  font-size: 13px;
+}
+.msplot button:hover,
+.msplot button:focus-visible {
+  background: var(--tint);
+}
+.msplot span {
+  width: 68%;
+  max-width: 66px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.msplot i,
+.mskey span:before {
+  background: #5077df;
+}
+.msplot i:nth-child(2),
+.mskey span:nth-child(2):before {
+  background: #129989;
+}
+.msplot i:nth-child(3),
+.mskey span:nth-child(3):before {
+  background: #9b87db;
+}
+.msplot i:nth-child(4),
+.mskey span:nth-child(4):before {
+  background: #df9022;
+}
+.mskey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+}
+.mskey span:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+@media (max-width: 650px) {
+  .msplot {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Shared columns and gutters for summary cards, day plans and month tiles. */
+.mission .msgrid {
+  gap: var(--space);
+  margin-block: var(--space);
+  align-items: stretch;
+}
+.mission .msgrid > .msbox {
+  margin: 0;
+  height: auto;
+}
+.mission .msbox,
+.mission .mshero,
+.mission .msgrid article {
+  padding: var(--inset);
+  border-radius: var(--corner);
+}
+.mission .msbox > .msline:first-child {
+  min-height: 36px;
+  margin-bottom: 8px;
+}
+.mission .msbox h2 {
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.mission .mshero {
+  margin-bottom: var(--space);
+}
+.mission .msdates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space);
+  align-items: start;
+}
+.mission .msdates > div {
+  display: grid;
+  gap: 4px;
+}
+.mission .msdates strong,
+.mission .msdates small {
+  margin: 0;
+}
+.mission .msdates strong {
+  font-size: clamp(18px, 1.7vw, 27px);
+}
+.mission .mshero progress {
+  margin: 16px 0 0;
+}
+.mission .mstabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin: 0 0 var(--space);
+  padding: 0;
+  gap: 4px;
+}
+.mission .mstabs a {
+  flex: 1 0 auto;
+  text-align: center;
+  white-space: nowrap;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 9px 7px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.mission .mstabs a:is([aria-current], :hover) {
+  color: var(--blue);
+  border-color: currentColor;
+  background: transparent;
+}
+.mission .msline.mrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.mission .msline.mrow > div:last-child {
+  text-align: right;
+  justify-self: end;
+}
+.mission .mrow:last-child {
+  padding-bottom: 0;
+}
+.mission button {
+  margin: 0;
+}
+.mission .chip {
+  margin: 4px 5px 0 0;
+}
+.mission .msactions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.mission .msgrid article {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.mission .msgrid article .msnote {
+  flex: 1;
+}
+.mission .msgrid article progress {
+  margin: 0;
+}
+.mission .msgrid article button {
+  align-self: start;
+}
+.mission .msphase {
+  grid-template-columns: minmax(185px, 22%) 1fr minmax(145px, 18%);
+  gap: var(--space);
+}
+.mission .msphase > div:last-child {
+  text-align: right;
+}
+.mission .msphase progress {
+  margin: 5px 0 0;
+}
+.mission .msphase .msnote {
+  margin: 3px 0 0;
+}
+.mission .msplot button {
+  min-width: 0;
+}
+.mission .msplot {
+  gap: 8px;
+}
+.mission .msplot b {
+  font-variant-numeric: tabular-nums;
+}
+.mission .msgrid .mlink {
+  margin-bottom: 0;
+}
+.mission .msgrid > .msbox:has(> .mlink:last-child) {
+  display: flex;
+  flex-direction: column;
+}
+.mission .msgrid > .msbox > .mlink:last-child {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.mission .msgrid > .msbox > .msdates {
+  margin-bottom: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mission .msgrid > .msbox > .msactions {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.homeSummary.mission {
+  margin-block: var(--space);
+}
+.mission .cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mission .cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mission .cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mission .msperiod {
+  margin: 8px 0;
+}
+.mission .msperiod button {
+  flex: 0 1 100px;
+}
+.mission .msbox > .msline:has(label) {
+  justify-content: flex-start;
+  align-items: flex-end;
+}
+.mission .msbox > .msline label {
+  margin: 0;
+  min-width: 0;
+}
+.mission .msbox > .msline:has(label) :is(input, select, button) {
+  min-height: 41px;
+}
+.mission .msbox > .msline:has([name="query"]) label {
+  flex: 1 1 180px;
+}
+.mission .msbox > .msline:has([name="query"]) {
+  margin-top: 12px;
+}
+@media (max-width: 1240px) {
+  .mission .cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mission .mstabs a {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 980px) {
+  .mission .msdates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mission .cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mission .cols-3 > :last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 730px) {
+  .mission .msphase {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .mission .msphase > div:last-child {
+    text-align: left;
+  }
+  .mission .msgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mission .msdates,
+  .mission .msgrid > .msbox > .msdates {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  }
+  .mission .msdates strong {
+    font-size: 18px;
+  }
+  .mission .msline.mrow {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .mission .msline.mrow > div:last-child {
+    max-width: 140px;
+  }
+  .mission .msbox > .msline:has([name="day"]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .mission .msbox > .msline:has([name="day"]) button {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .mission .msbox > .msline input[type="date"] {
+    width: 100%;
+    padding: 4px;
+    font-size: 13px;
+  }
+}
+
+.msselect {
+  display: none;
+}
+@media (max-width: 1350px) {
+  .mission .mstabs {
+    display: none;
+  }
+  .mission .msselect {
+    display: block;
+    margin-bottom: var(--space);
+  }
+  .mission .msselect label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space);
+    margin: 0;
+  }
+  .mission .msselect select {
+    width: 100%;
+    color: var(--blue);
+    font-weight: 600;
+  }
+}
+@media (max-width: 730px) {
+  .mission .msperiod {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mission .msperiod button {
+    padding-inline: 5px;
+  }
+}
