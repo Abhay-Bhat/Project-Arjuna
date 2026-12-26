@@ -874,7 +874,13 @@ output {
 }
 body > main.wrap {padding-top: 22px; padding-bottom: 48px; margin-block: 0; font-variant-numeric: tabular-nums}
 body main.wrap h1 {font-size:clamp(28px,3.1vw,34px);line-height:1.22;letter-spacing:-.04em}
-main.wrap .heading, main.wrap .intro {margin:0 0 var(--space);align-items:center}
+main.wrap .heading, main.wrap .intro {margin:0 0 var(--space);align-items:flex-start}
+main.wrap .heading .actions,main.wrap .heading .back,main.wrap .intro time {align-self:center}
+@media(max-width:730px){
+  main.wrap .heading>div:first-child {width:100%}
+  main.wrap .intro time {align-self:flex-start}
+  main.wrap .kicker {font-size:12px;letter-spacing:1.4px}
+}
 main.wrap .heading .kicker {display:block}
 main.wrap .intro time {padding-bottom:0}
 main.wrap .grid {gap:var(--space);margin-top:var(--space)}

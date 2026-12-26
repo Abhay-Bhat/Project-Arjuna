@@ -1425,7 +1425,7 @@ const MissionUI = (() => {
     const main = document.querySelector("main");
     main.classList.add("mission");
     main.innerHTML =
-      '<div class="flex heading"><div><div class="kicker">CIVIL SERVICES · FIRST ATTEMPT</div><h1>UPSC Mission 2028</h1></div><div class="actions"><small id="sync">' +
+      '<div class="flex heading"><div><div class="kicker">CIVIL SERVICES</div><h1>UPSC Mission 2028</h1></div><div class="actions"><small id="sync">' +
       e(state.mode) +
       "</small> " +
       btn("Exam dates", "dates") +
