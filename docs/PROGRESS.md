@@ -37,3 +37,7 @@ Added the [Mission planner](MISSION.md), shared capacity, study records, estimat
 Home combines both tracks. UPSC has its own agenda, weekly study limits, deadlines, analytics and exam previews. Technical Plan → Study log owns workplace entries and personal availability. Existing capacity records remain readable. All pages share layout tokens. Local browser checks cover section boundaries, cross-tab updates and matching navigation, content and heading positions at six widths. No remote changes.
 
 The standard release process now includes testing, committing, pushing, merging protected pull requests and verifying the deployed GitHub Pages site. The published configuration uses local storage unless a separate Supabase deployment is configured.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.

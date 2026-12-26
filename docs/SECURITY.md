@@ -6,3 +6,7 @@ The browser SDK manages password submission, session refresh and bearer tokens. 
 Local mode uses browser IndexedDB without an account and is unsuitable for a shared device. Clearing browser storage can erase it. Local and synced workspaces are deliberately separate. Export JSON before connecting the cloud project. Restore skips existing saved rows, including conflicting versions. For whole-database recovery including past revisions, arrange private provider backups separately. Deleting an auth account cascades to its data. No retention period or uninterrupted availability is guaranteed. Keep backups encrypted and do not publish personal data.
 
 The learning migration inherits the existing account and version controls. The app never executes curriculum commands. Use private lab notes only. Reference data and bundled icons are public. Authenticated rows remain in the configured service. GitHub Pages exposes files in its published source, so exclude private material and personal exports.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.

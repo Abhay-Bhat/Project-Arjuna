@@ -27,3 +27,7 @@ Static checks enforce the relative script policy, SDK integrity declaration and 
 Use npm ci --ignore-scripts --no-audit --no-fund followed by npx playwright install chromium and npm test. On Windows with Edge installed, set $env:BROWSER_CHANNEL='msedge' before npm test. The local tests intercept project-relative assets and use fresh browser contexts. Check hosted auth and two-device subscriptions separately.
 
 Run node tests/seed.cjs --report to validate the generated reference relationships and workloads. Browser coverage now includes the curriculum editor, skills evidence gate, study session persistence, charts, lab count and mapping. The database suite applies all three SQL migrations. Check dark/light contrast and mobile chart label wrapping manually.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
