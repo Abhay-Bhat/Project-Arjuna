@@ -33,5 +33,7 @@ jobs:
         run: node tests/seed.cjs
       - name: Certification calculations
         run: node tests/certifications.cjs
+      - name: Check UPSC schedule and browser workflows
+        run: node tests/mission.cjs && node tests/mission-web.cjs
       - name: Playwright runtime and regression tests
         run: node tests/web.cjs

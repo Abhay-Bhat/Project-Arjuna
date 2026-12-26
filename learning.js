@@ -116,7 +116,7 @@ function dashboardCharts(overview) {
  <section class="graph"><div class="flex"><div><h2>Monthly study hours</h2><p>${hoursText(total)} h logged · 242 h planned</p></div><a class="loglink" href="#sessions">Log time ↗</a></div>
  <div class="plot">${syllabus.annual.map((m, i) => `<button class="hourBar q${Math.floor(i / 3)}" data-bar="${i}" aria-label="${monthNames[i]} · ${m.hours} planned, ${hoursText(loggedHours(i))} logged" title="${m.title} · ${hoursText(loggedHours(i))} / ${m.hours} h"><span class="pairbars"><i style="height:${(100 * m.hours) / max}%"><b>${m.hours}</b></i><i class="logged" style="height:${(100 * loggedHours(i)) / max}%"></i></span>${monthNames[i].slice(0, 3)}</button>`).join("")}</div>
  <div class="chartlegend">${["Q1", "Q2", "Q3", "Q4", "Logged"].map((q, i) => `<small class="q${i}">${q}</small>`).join("")}</div></section>
- <section class="graph"><h2>Weekly allocation</h2><p>Personal plan · 44 productive weeks</p>
+ <section class="graph"><h2>Weekly allocation</h2><p>Baseline · 44 productive weeks</p>
  <div class="mix"><svg viewBox="0 0 120 120" role="img" aria-label="330 planned minutes per week">${allocation
    .map(([name, n, color]) => {
      const ring = `<circle cx="60" cy="60" r="49" fill="none" stroke="${color}" stroke-width="15" pathLength="330" stroke-dasharray="${n - 1} 330" stroke-dashoffset="-${offset}" transform="rotate(-90 60 60)"><title>${name} · ${n} min</title></circle>`;
@@ -186,7 +186,7 @@ function learningPage() {
     download("json", JSON.stringify({ schema: "learning-1", records: learningRecords() }, null, 2));
   const root = main.querySelector("#learnBody");
   if (key === "sessions") {
-    root.innerHTML = `<div class="flex"><h2>Personal study · ${hoursText(sumBy(sessions(), "minutes") / 60)} h</h2><button class="primary" id="logSession">＋ Log time</button></div><p>Each session contributes once to monthly hours. Certification activity and workplace time stay separate.</p>
+    root.innerHTML = `<div class="flex"><h2>Personal study · ${hoursText(sumBy(sessions(), "minutes") / 60)} h</h2><div class="actions"><button id="capacitySettings">Capacity</button><button class="primary" id="logSession">＋ Log time</button></div></div><p>Each session contributes once to monthly hours. Certification activity and workplace time stay separate.</p>
  ${
    learningRecords()
      .filter((r) => r.kind === "session")
@@ -198,6 +198,19 @@ function learningPage() {
      .join("") ||
    '<p class="empty">No sessions yet. Log your first study session to update the chart.</p>'
  }`;
+    const cka = state.center?.records?.find((r) => r.id === "cka");
+    if (cka) {
+      const passes = assess(cka, state.center.records, todayKey()).mocks.filter(
+        (a) => a.score >= 80,
+      ).length;
+      root.insertAdjacentHTML(
+        "beforeend",
+        "<p>CKA readiness · " +
+          passes +
+          " timed mocks at 80% or higher against a target of two.</p>",
+      );
+    }
+    root.querySelector("#capacitySettings").onclick = technicalCapacity;
     root.querySelector("#logSession").onclick = () =>
       studyEditor({
         kind: "session",
@@ -597,4 +610,100 @@ function skillMatrix(root) {
         };
       }),
   );
+}
+
+// Read the existing availability and workplace records only when this panel opens.
+async function technicalCapacity() {
+  const generation = state.generation;
+  const result = await capacityStore.read(state.account);
+  if (generation !== state.generation) return;
+  if (result.error) return notify("Capacity records unavailable. Check storage and sign-in.");
+  const rows = result.data;
+  const budget = rows["technical-capacity"] || {
+    kind: "plan",
+    id: "technical-capacity",
+    version: 0,
+    hours: rows.plan?.config?.technical ?? 5.5,
+  };
+  const logs = Object.values(rows)
+    .filter((r) => r.track === "Workplace")
+    .sort((a, b) => b.date.localeCompare(a.date));
+  function editor(r) {
+    const limit = r.id === budget.id;
+    modal(
+      limit ? "Technical capacity" : "Workplace session",
+      '<form id="capacityForm">' +
+        (limit
+          ? '<label>Personal hours per week<input type="number" name="hours" required min="0" max="5.5" step="0.5" value="' +
+            Number(r.hours) +
+            '"></label><p>Home applies the on-call and availability limits. Existing milestones stay unchanged.</p>'
+          : '<label>Activity<input name="title" required maxlength="200" value="' +
+            esc(r.title) +
+            '"></label><label>Date<input name="date" type="date" required max="' +
+            todayKey() +
+            '" value="' +
+            esc(r.date) +
+            '"></label><label>Approved minutes<input name="minutes" type="number" min="0" max="1440" required value="' +
+            Number(r.minutes) +
+            '"></label><label>Interruptions in minutes<input name="interruptions" type="number" min="0" max="1440" required value="' +
+            Number(r.interruptions || 0) +
+            '"></label>') +
+        '<button class="primary">Save</button></form>' +
+        (limit
+          ? '<div class="flex"><h3>Approved workplace time</h3><div class="actions"><button id="capacityBackup">Export capacity</button><button id="officeLog">Log workplace time</button></div></div>' +
+            logs
+              .map(
+                (r) =>
+                  '<button class="studyrow" data-office="' +
+                  esc(r.id) +
+                  '">' +
+                  esc(r.title) +
+                  " · " +
+                  esc(r.date) +
+                  " · " +
+                  Number(r.minutes) +
+                  " min</button>",
+              )
+              .join("")
+          : ""),
+    );
+    if (limit) {
+      dialog.querySelector("#capacityBackup").onclick = () =>
+        download("json", JSON.stringify({ schema: "technical-capacity-1", budget, logs }, null, 2));
+      dialog.querySelector("#officeLog").onclick = () =>
+        editor({
+          id: crypto.randomUUID(),
+          kind: "log",
+          status: "Completed",
+          track: "Workplace",
+          area: "log",
+          date: todayKey(),
+          minutes: 30,
+        });
+      dialog
+        .querySelectorAll("[data-office]")
+        .forEach((b) => (b.onclick = () => editor(rows[b.dataset.office])));
+    }
+    dialog.querySelector("form").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const form = ev.target;
+      const v = Object.fromEntries(new FormData(form));
+      for (const input of form.querySelectorAll("input[type=number]"))
+        v[input.name] = Number(input.value);
+      form.querySelector("button").disabled = true;
+      try {
+        await capacityStore.save({ ...r, ...v }, generation);
+        if (form.isConnected) {
+          dialog.close();
+          notify("Saved");
+        }
+      } catch (err) {
+        if (form.isConnected) {
+          dialog.querySelector("#error").textContent = err.message;
+          form.querySelector("button").disabled = false;
+        }
+      }
+    };
+  }
+  editor(budget);
 }
