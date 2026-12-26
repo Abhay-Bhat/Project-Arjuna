@@ -474,7 +474,174 @@ const Finance = (() => {
           : "maxlength=600",
     );
   }
-  function edit(k, old, defaults = {}) {
+  const simpleNames = {
+    Account: "Bank accounts",
+    Snapshot: "Balances",
+    Entry: "Transactions",
+    Budget: "Budget",
+    FX: "Exchange rates",
+  };
+  const help = {
+    Account:
+      "Give the account a nickname such as Salary account. Choose the currency on your statement. Leave out account numbers.",
+    Snapshot:
+      "Enter the balance shown by your bank on this date. This is a total, not money earned. Skip this step if you don’t know the balance.",
+    Entry:
+      "Record one payment you made or money you received. Choose the account and enter a positive amount. For transfers or card repayments, use the full form.",
+    Budget:
+      "Enter one amount you expect to earn or spend each month, such as rent. This is a plan and won’t record a payment.",
+    FX: "Enter how many Indian rupees one UAE dirham buys on the selected date. Use a quote you trust.",
+  };
+  const bankAccounts = () => of("Account").filter((r) => r.status !== "Closed" && r.currency);
+  function quickFields(k) {
+    const accounts = bankAccounts();
+    const onAccount = ["Snapshot", "Entry"].includes(k);
+    const parts = [];
+    if (onAccount)
+      parts.push(
+        pick(
+          "account",
+          "Bank account",
+          [["", "Choose an account"], ...accounts.map((a) => [a.id, a.label + " · " + a.currency])],
+          accounts.length === 1 ? accounts[0].id : "",
+          true,
+        ),
+      );
+    if (k === "Budget" || k === "Entry")
+      parts.push(
+        pick(
+          "flow",
+          k === "Budget" ? "I expect to" : "I",
+          [
+            ["", "Choose one"],
+            ["Expense", k === "Budget" ? "Spend" : "Paid"],
+            ["Income", k === "Budget" ? "Earn" : "Received"],
+          ],
+          "",
+          true,
+        ),
+      );
+    if (!["Snapshot", "FX"].includes(k))
+      parts.push(
+        input(
+          "label",
+          k === "Account" ? "Account nickname" : "What is it for?",
+          "",
+          "text",
+          "required",
+        ),
+      );
+    if (k === "Budget" || k === "Account") parts.push(field(k, "currency", {}));
+    if (k !== "Account")
+      parts.push(
+        input(
+          k === "FX" ? "rate" : "amount",
+          {
+            Snapshot: "Bank balance",
+            Budget: "Monthly amount",
+            FX: "INR per AED",
+            Entry: "Amount",
+          }[k],
+          "",
+          "text",
+          'required inputmode="decimal"',
+        ),
+      );
+    if (onAccount || k === "FX")
+      parts.push(
+        input(
+          "date",
+          k === "Entry" ? "Transaction date" : k === "FX" ? "Quote date" : "Balance date",
+          day(),
+          "date",
+          "required",
+        ),
+      );
+    if (k === "Entry")
+      parts.push(
+        input("fee", "Bank fee, if any", "", "text", 'inputmode="decimal"'),
+        input("fx", "INR per AED if converting (optional)", "", "text", 'inputmode="decimal"'),
+      );
+    return note(help[k]) + '<div class="ffields">' + parts.join("") + "</div>";
+  }
+  function quickRecord(k, v) {
+    const account = bankAccounts().find((a) => a.id === v.account);
+    if (k === "Entry" || k === "Snapshot") check(account, "Choose an active bank account.");
+    if (k === "Budget" || k === "Entry")
+      check(D(v.amount) > 0n, "Enter a positive amount. Choose the direction above.");
+    if (k === "FX") check(D(v.rate) > 0n, "Enter a positive exchange rate.");
+    return {
+      ...v,
+      label: v.label || (k === "Snapshot" ? "Bank balance" : "INR per AED"),
+      date: v.date || day(),
+      currency: account?.currency || v.currency || doc.settings.base,
+      status: k === "Entry" ? "Posted" : "Reported",
+      source: "Manual",
+      frequency: k === "Budget" ? "Monthly" : undefined,
+    };
+  }
+  function guide() {
+    const accounts = bankAccounts();
+    const missing = accounts.filter(
+      (a) => !of("Snapshot").some((s) => s.account === a.id && s.date <= asof && known(s.amount)),
+    );
+    const next = !accounts.length ? "Account" : missing.length ? "Snapshot" : "Entry";
+    const caption = {
+      Account: "Add a bank account",
+      Snapshot: "Update a balance",
+      Entry: "Record a transaction",
+      Budget: "Plan a monthly amount",
+      FX: "Add an exchange rate",
+    };
+    const prompt = !accounts.length
+      ? "Start with one account"
+      : missing.length
+        ? "Check your bank balance"
+        : "What changed today?";
+    const hint = !accounts.length
+      ? "Already have a private plan? Load it first to avoid adding accounts twice. Otherwise, start with your main bank account."
+      : missing.length
+        ? "Choose an existing account and copy its balance from your bank app. You can leave this for later."
+        : "Record income and expenses as they happen. Update balances separately when you check your bank.";
+    const { w, s, b } = stats();
+    const choose = (k) => button("quick", caption[k], k, k === next);
+    return (
+      panel(
+        prompt,
+        note(hint) +
+          (masked
+            ? tools(button("mask", "Reveal to start entering data", "", true)) +
+              note("Only reveal when your screen is private.")
+            : tools(
+                choose(next),
+                ...["Account", "Snapshot", "Entry", "Budget"]
+                  .filter((k) => k !== next && (accounts.length || k === "Budget"))
+                  .map(choose),
+                ...(!rows().length ? [button("seed", "Load private plan")] : []),
+              )) +
+          note(
+            "Leave unknown amounts blank in the full form, or skip them for now. Zero means you checked and the amount is zero.",
+          ),
+      ) +
+      tiles(
+        tile(
+          w.missing || w.net === null ? "Partial net worth" : "Known net worth",
+          amount(w.net),
+          "From reported balances",
+        ),
+        tile(
+          "Actual savings",
+          amount(s.saved),
+          horizon() + " to " + asof + " · recorded income less spending",
+        ),
+        tile("Planned monthly savings", amount(b.surplus), "From your budget"),
+      ) +
+      (!w.rate && rows().some((r) => r.currency && r.currency !== doc.settings.base)
+        ? tools(button("go", "Review exchange rates", "FX"))
+        : "")
+    );
+  }
+  function edit(k, old, defaults = {}, quick = false) {
     const data = old || defaults;
     check(!masked, "Reveal values to edit records.");
     const frozen =
@@ -489,18 +656,20 @@ const Finance = (() => {
       );
     const token = epoch;
     form(
-      (old ? "Edit " : "Add ") + k,
-      note(
-        "Leave unknown figures blank. Do not enter credentials, full card numbers or government IDs.",
-      ) +
-        '<div class="ffields">' +
-        S.keys(k)
-          .map((name) => field(k, name, data))
-          .join("") +
-        (k === "Document"
-          ? file("file", "Private PDF or image · 1 MB", ".pdf,.png,.jpg,.jpeg", false)
-          : "") +
-        "</div>",
+      quick ? simpleNames[k] : (old ? "Edit " : "Add ") + k,
+      quick
+        ? quickFields(k)
+        : note(
+            "Leave unknown figures blank. Do not enter credentials, full card numbers or government IDs.",
+          ) +
+            '<div class="ffields">' +
+            S.keys(k)
+              .map((name) => field(k, name, data))
+              .join("") +
+            (k === "Document"
+              ? file("file", "Private PDF or image · 1 MB", ".pdf,.png,.jpg,.jpeg", false)
+              : "") +
+            "</div>",
       async (v) => {
         if (v.file?.size) {
           check(
@@ -519,7 +688,7 @@ const Finance = (() => {
           v.attachment = { mime: v.file.type, bytes: V.b64(a) };
         }
         session(token);
-        const record = revise({ ...v, kind: k }, old);
+        const record = revise({ ...(quick ? quickRecord(k, v) : v), kind: k }, old);
         const update = (d) => {
           d.rows = d.rows.filter((r) => r.id !== record.id);
           d.rows.push(record);
@@ -550,7 +719,7 @@ const Finance = (() => {
           );
         } else await commit();
       },
-      "Review and save",
+      quick ? (k === "Entry" ? "Review transaction" : "Save") : "Review and save",
     );
   }
   function records(k) {
@@ -568,13 +737,23 @@ const Finance = (() => {
         );
     const slice = list.slice(pageNo * 15, pageNo * 15 + 15);
     return panel(
-      k + " · " + all.length,
-      tools(
-        button("add", "Add " + k, k, true),
-        button("import", "Import table", k),
-        button("batch", "Import history"),
-        button("bulk", "Archive selected"),
-      ) +
+      (simpleNames[k] || k) + " · " + all.length,
+      (help[k]
+        ? note(help[k]) +
+          (masked
+            ? tools(button("mask", "Reveal to add records"))
+            : tools(
+                ["Entry", "Snapshot"].includes(k) && !bankAccounts().length
+                  ? button("quick", "Add a bank account first", "Account", true)
+                  : button("quick", "Quick add", k, true),
+              ))
+        : "") +
+        tools(
+          button("add", help[k] ? "Full form" : "Add " + k, k, !help[k]),
+          button("import", "Import table", k),
+          button("batch", "Import history"),
+          button("bulk", "Archive selected"),
+        ) +
         '<form id="ffind">' +
         input("q", "Filter", filter) +
         pick("sort", "Order", ["Newest", "Oldest", "Label"], sort) +
@@ -835,7 +1014,7 @@ const Finance = (() => {
     return (
       tiles(
         tile(
-          w.missing || w.net === null ? "Partial net worth" : "Known net worth",
+          w.missing || w.net === null ? "Partial position" : "Total position",
           amount(w.net),
           w.missing + " missing · " + w.stale + " stale",
         ),
@@ -1266,12 +1445,11 @@ const Finance = (() => {
         ),
     };
     return (
-      tools(
-        button("go", "Record activity", "Entry", true),
-        button("go", "Update balances", "Snapshot"),
-        button("go", "Compare scenarios", "Scenario"),
-        button("links", "Milestone planning"),
-      ) + doc.settings.widgets.map((k) => widgets[k]()).join("")
+      guide() +
+      '<details class="fmore"><summary>Detailed overview and planning</summary>' +
+      tools(button("go", "Compare scenarios", "Scenario"), button("links", "Milestone planning")) +
+      doc.settings.widgets.map((k) => widgets[k]()).join("") +
+      "</details>"
     );
   }
   function report(ca) {
@@ -1409,7 +1587,7 @@ const Finance = (() => {
       '<div class="flex heading"><div><div class="kicker">Personal Mission Control</div><h1>Finance</h1></div>' +
       (key
         ? tools(
-            input("asof", "Valuation date", asof, "date"),
+            input("asof", "Show totals as of", asof, "date"),
             button("mask", masked ? "Reveal" : "Mask"),
             button("lock", "Lock vault", "", true),
           )
@@ -1422,7 +1600,7 @@ const Finance = (() => {
         panel(
           "Open your vault",
           note(
-            "Use your local profile and separate Finance passphrase. Keep both credentials and backups safe.",
+            "First visit? Choose Set up profile. Save the backup and select it again when asked. Returning here? Unlock with both secrets on the same browser.",
           ) +
             tools(
               button("login", "Unlock Finance", "", true),
@@ -1445,7 +1623,10 @@ const Finance = (() => {
     main.innerHTML =
       header +
       '<div class="fshell"><aside aria-label="Finance sections">' +
-      menu("Summary") +
+      menu("Summary", "Overview") +
+      Object.entries(simpleNames)
+        .map(([k, label]) => menu(k, label))
+        .join("") +
       menu("Reports") +
       menu("Settings") +
       Object.entries(S.groups)
@@ -1456,7 +1637,10 @@ const Finance = (() => {
             "><summary>" +
             e(k) +
             "</summary>" +
-            values.map((x) => menu(x)).join("") +
+            values
+              .filter((x) => !simpleNames[x])
+              .map((x) => menu(x))
+              .join("") +
             "</details>",
         )
         .join("") +
@@ -1526,6 +1710,7 @@ const Finance = (() => {
     if (a === "seed") return loadSeed();
     if (a === "links") return links();
     if (a === "import") return imports(v);
+    if (a === "quick") return edit(v, null, {}, true);
     if (a === "add") return edit(v);
     if (a === "criterion") {
       const [gate, criteria] = v.split("|");

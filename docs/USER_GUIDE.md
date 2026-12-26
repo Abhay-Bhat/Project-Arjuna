@@ -12,3 +12,15 @@ Select Board to group milestones by status. Empty groups disappear automatically
 ## Personal Mission Control · Finance
 
 See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
+
+### First five minutes in Finance
+
+Unlock on the same browser and select Reveal in private. If you have a private plan, load it once from Settings and check Bank accounts before adding anything. You can also start manually.
+
+1. **Bank accounts** — add a nickname and the currency your bank uses. Skip existing accounts.
+2. **Balances** — choose an account and copy the statement balance and date. Skip unknown balances. Add a new dated balance when you check again.
+3. **Transactions** — choose Paid or Received, describe the payment, enter a positive amount and review. Use Full form for transfers and card repayments. Transactions affect recorded savings. They do not change a balance you copied from the bank.
+4. **Budget** — enter expected monthly income and spending separately. A budget is a plan. It does not create transactions.
+5. **Exchange rates** — when combining currencies, enter the number of rupees per dirham on the quote date. Old transactions retain their original exchange rates.
+
+Open Detailed overview and planning when ready. Lock Finance when finished.

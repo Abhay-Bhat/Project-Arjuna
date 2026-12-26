@@ -41,3 +41,7 @@ The standard release process now includes testing, committing, pushing, merging 
 ## Personal Mission Control · Finance
 
 See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
+
+## Guided Finance entry
+
+Finance now suggests an action based on existing accounts and dated balances. The first five everyday tools have short forms. Advanced modules and the detailed overview remain available. Quick entries use the existing validation, approval, audit and encryption paths. No schema migration or profile reset. Browser coverage includes zero balance, approved income, monthly budget, restore and study history preservation.
