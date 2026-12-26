@@ -8,3 +8,7 @@ The JSON export on learning pages contains saved learning rows. The roadmap back
 ## Compact roadmap
 
 Select Board to group milestones by status. Empty groups disappear automatically. Click a card for its full description, deliverables, dependencies and evidence. Use Hide charts for more working space. On smaller displays select Month to show the monthly shortcuts and study sequence. Open a certification card to check its practical requirements, workload and attempt history.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.

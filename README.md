@@ -1,6 +1,6 @@
 # Project Arjuna
 
-Home, Technical Plan, UPSC and Financials are static HTML entry points compatible with GitHub Pages under /Project-Arjuna/. Technical Plan contains DevOps SkillForge 2027. UPSC Mission 2028 includes a backward planner and shares Technical capacity on Home. Financials remains an outline. See [Mission setup and use](docs/MISSION.md). No APK, private API server or frontend build is needed.
+Home, Technical Plan, UPSC and Financials are static HTML entry points compatible with GitHub Pages under /Project-Arjuna/. Technical Plan contains DevOps SkillForge 2027. UPSC Mission 2028 includes a backward planner and shares Technical capacity on Home. [Finance](docs/FINANCE.md) adds an encrypted local vault, planning and reports to Personal Mission Control. See [Mission setup and use](docs/MISSION.md). No APK, private API server or frontend build is needed.
 
 ## Start locally
 

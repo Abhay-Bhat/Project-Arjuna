@@ -37,3 +37,5 @@ jobs:
         run: node tests/mission.cjs && node tests/mission-web.cjs
       - name: Playwright runtime and regression tests
         run: node tests/web.cjs
+      - name: Verify encrypted recovery, calculations and Finance workflows
+        run: node tests/vault.cjs && node tests/finance.cjs && node tests/finance-web.cjs

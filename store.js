@@ -178,6 +178,7 @@ function reloadData() {
 }
 function accountChanged(account) {
   if ((state.account?.id || null) === (account?.id || null) && state.mode !== "Loading") return;
+  if(page==="financials")Finance.lock();
   const generation = ++state.generation;
   subscribed = false;
   document.querySelector("dialog")?.close();
@@ -228,6 +229,7 @@ async function connectStore() {
   if (!configured) {
     if (cloudConfig.url || cloudConfig.publishableKey)
       throw Error("Cloud configuration incomplete.");
+    if(page==="financials"){syncStatus("Local vault");return}
     db = await localDatabase();
     syncStatus("This device only");
     if (window.BroadcastChannel) {

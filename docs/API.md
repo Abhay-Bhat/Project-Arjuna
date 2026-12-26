@@ -10,3 +10,7 @@ The static frontend uses the existing Supabase client. Apply database.sql once f
 The payload discriminant is kind. See cert-model.js and cert-center.js for the client fields. Attempts, objectives and shared activities are independent rows. An export is a private snapshot of the merged certification records. Roadmap import is separate and cannot restore certification exports.
 
 The forge_learning resource uses the same owner-filtered GET, version-1 POST and version-checked PATCH contract as forge_cert_records. Learning records have topic, session, skill or lab kinds. No public writes are permitted.
+
+## Personal Mission Control · Finance
+
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
