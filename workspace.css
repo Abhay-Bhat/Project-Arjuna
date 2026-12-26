@@ -1,0 +1,963 @@
+.q0 {
+  --tone: #3975dc;
+}
+.q1 {
+  --tone: #7855db;
+}
+.q2 {
+  --tone: #078d94;
+}
+.q3 {
+  --tone: #e48025;
+}
+.q4 {
+  --tone: #19af68;
+}
+.homechart,
+.graph,
+.trackerRow a,
+.domain,
+.sequence,
+.studyrow {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 14px #18385c06;
+  min-width: 0;
+}
+.homechart,
+.homebars,
+.chartlegend,
+.mix,
+.certname,
+.workspaceNav,
+.workspaceNav a,
+.trackerRow a,
+.mix small,
+.studyrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.homechart {
+  margin-top: 24px;
+  padding: 22px 28px;
+  justify-content: space-between;
+  background: #132e54;
+  color: white;
+}
+.homechart small,
+.homechart p {
+  color: #c9dcf4;
+}
+.homechart small {
+  letter-spacing: 1.5px;
+  font-weight: 650;
+}
+.homechart h2 {
+  font-size: 23px;
+  margin-top: 6px;
+}
+.homebars {
+  width: 53%;
+  align-items: end;
+  font-size: 12px;
+}
+.homebars span {
+  flex: 1;
+  text-align: center;
+}
+.homebars i {
+  display: block;
+  background: var(--tone);
+  margin: 4px 0;
+  border-radius: 5px 5px 0 0;
+  filter: brightness(1.3);
+}
+.mark {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  flex: none;
+}
+.techlogo,
+.domain .mark,
+.months .mark,
+.milestone .mark,
+.certname .mark {
+  width: 40px;
+  height: 40px;
+  background: #fff;
+  border-radius: 11px;
+  padding: 5px;
+  object-fit: contain;
+  flex: none;
+  color: #2456b9;
+}
+.workspaceNav {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+  gap: 6px;
+}
+.workspaceNav a {
+  padding: 10px 14px;
+  font-size: 14px;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.workspaceNav a:hover,
+.workspaceNav [aria-current] {
+  color: var(--blue);
+  border-color: currentColor;
+}
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr);
+  gap: 16px;
+}
+.graph {
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.graph p {
+  margin: 3px 0 12px;
+  font-size: 14px;
+}
+.loglink,
+.sequence a {
+  font-size: 14px;
+  color: var(--blue);
+  font-weight: 650;
+}
+.plot {
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  background: repeating-linear-gradient(to top, transparent 0 31px, var(--line) 31px 32px);
+}
+.hourBar {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pairbars {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 119px;
+  gap: 2px;
+  margin: 21px 0 6px;
+}
+.pairbars i {
+  background: var(--tone);
+  width: 58%;
+  border-radius: 5px 5px 1px 1px;
+  position: relative;
+}
+.pairbars .logged {
+  width: 20%;
+  background: #19af68;
+}
+.pairbars b {
+  white-space: nowrap;
+  font-size: 12px;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  color: var(--ink);
+  padding-bottom: 2px;
+}
+.chartlegend {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.chartlegend small:before,
+.mix small:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--tone);
+  border-radius: 3px;
+  margin-right: 5px;
+}
+.mix {
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+}
+.mix svg {
+  width: 42%;
+  max-width: 180px;
+}
+.mix div {
+  flex: 1;
+}
+.mix small {
+  gap: 4px;
+  padding: 3px 0;
+}
+.mix b {
+  margin-left: auto;
+  color: var(--ink);
+}
+.trackerRow,
+.phases {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.trackerRow a {
+  padding: 12px 16px;
+  border-left: 4px solid var(--tone);
+}
+.trackerRow .mark {
+  color: var(--tone);
+  width: 28px;
+  height: 28px;
+}
+.trackerRow b {
+  display: block;
+  font-size: 21px;
+}
+.trackerRow a:hover,
+.studyrow:hover {
+  border-color: var(--blue);
+}
+.months {
+  margin-bottom: 14px;
+}
+.months img,
+.months .mark {
+  display: block;
+  margin: 0 auto 5px;
+}
+.months button:nth-child(-n + 3) {
+  border-top: 3px solid #3975dc;
+}
+.months button:nth-child(n + 4) {
+  border-top: 3px solid #7855db;
+}
+.months button:nth-child(n + 7) {
+  border-top: 3px solid #078d94;
+}
+.months button:nth-child(n + 10) {
+  border-top: 3px solid #e48025;
+}
+.sequence {
+  padding: 15px 20px;
+  margin-bottom: 26px;
+}
+.sequence summary {
+  margin: 0;
+}
+.phases div {
+  border-left: 3px solid var(--blue);
+  padding-left: 12px;
+}
+.domain {
+  padding: 14px 18px;
+}
+.domain > summary {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.domain > summary:after {
+  content: "+";
+  font-size: 20px;
+}
+.domain[open] > summary:after {
+  content: "−";
+}
+.domain progress {
+  width: 14%;
+  margin: 0;
+}
+.domain span {
+  margin-left: auto;
+  font-size: 13px;
+}
+.domain details {
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--line);
+}
+.domain details small {
+  margin-left: 10px;
+}
+.topicbuttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.topicbuttons button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.explorer select {
+  max-width: min(100%, 210px);
+}
+.studyrow {
+  width: 100%;
+  padding: 14px;
+  margin: 10px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.studyrow strong {
+  flex: 1;
+  min-width: 110px;
+}
+.studyrow small {
+  white-space: nowrap;
+}
+#learningForm .primary {
+  margin-top: 16px;
+}
+#learnBody .graph {
+  margin-top: 20px;
+}
+.maprow {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.maprow span {
+  float: right;
+  color: var(--muted);
+  font-size: 13px;
+}
+.weight {
+  height: 10px;
+  background: var(--line);
+  margin: 12px 0 0;
+  border-radius: 6px;
+  clear: both;
+}
+.weight i {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  border-radius: 6px;
+}
+@media (max-width: 920px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+  .trackerRow,
+  .phases {
+    grid-template-columns: 1fr 1fr;
+  }
+  .homechart {
+    display: block;
+  }
+  .homebars {
+    width: 100%;
+    margin-top: 16px;
+  }
+  .mix {
+    justify-content: center;
+  }
+  .mix div {
+    max-width: 290px;
+  }
+}
+@media (max-width: 730px) {
+  .homechart,
+  .graph {
+    padding: 14px;
+  }
+  .homebars {
+    gap: 3px;
+    font-size: 10px;
+  }
+  .workspaceNav a {
+    padding: 8px 5px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .workspaceNav .mark {
+    width: 17px;
+  }
+  .trackerRow {
+    gap: 8px;
+  }
+  .trackerRow a {
+    padding: 10px;
+    gap: 8px;
+  }
+  .trackerRow small {
+    font-size: 12px;
+  }
+  .hourBar,
+  .pairbars b {
+    font-size: 10px;
+  }
+  .hourBar {
+    padding: 0;
+  }
+  .chartlegend {
+    gap: 6px;
+  }
+  .mix {
+    gap: 10px;
+  }
+  .mix small {
+    font-size: 12px;
+  }
+  .months .techlogo,
+  .months .mark {
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+  }
+  .domain > summary {
+    gap: 6px;
+  }
+  .domain progress {
+    width: 30%;
+  }
+  .domain > summary b {
+    width: 75%;
+  }
+  .milestone {
+    grid-template-columns: auto 1fr auto;
+  }
+  .maprow span {
+    float: none;
+    display: block;
+  }
+  .explorer select {
+    max-width: 100%;
+  }
+}
+@media (max-width: 400px) {
+  .phases {
+    grid-template-columns: 1fr;
+  }
+  .trackerRow .mark {
+    width: 18px;
+  }
+  .mix svg {
+    width: 34%;
+  }
+}
+.topicPill .techlogo,
+.topicPill .mark {
+  display: inline-block;
+  width: 23px;
+  height: 23px;
+  padding: 2px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.months button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.hourBar:hover .pairbars i {
+  filter: brightness(1.15);
+}
+@media (max-width: 420px) {
+  .trackerRow b {
+    font-size: 18px;
+  }
+  .chartlegend small {
+    font-size: 11px;
+  }
+  .pairbars b {
+    font-size: 9px;
+  }
+}
+.skillrow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  padding: 12px 0;
+}
+.skillrow > span:first-child,
+.levelcells {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.skillrow > span:not(:first-child) {
+  font-size: 12px;
+  color: var(--muted);
+}
+.levelcells i {
+  height: 11px;
+  border-radius: 3px;
+  background: var(--line);
+  flex: 1;
+}
+.levelcells i.self {
+  background: #437be0;
+}
+.levelcells i.verified {
+  background: #0c9b73;
+}
+.levelcells i.goal {
+  background: #8754d0;
+}
+.levelcells strong {
+  min-width: 22px;
+  color: var(--ink);
+}
+@media (max-width: 700px) {
+  .skillrow {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .skillrow > span:first-child {
+    grid-column: 1/-1;
+  }
+  .levelcells {
+    gap: 2px;
+  }
+}
+
+/* Group the planning charts and progress summary on wide screens. */
+.insights {
+  margin: 0 0 20px;
+}
+
+.insights .graph {
+  padding: 17px 20px;
+}
+.insights .mix {
+  justify-content: space-evenly;
+}
+.insights .mix div {
+  max-width: 270px;
+}
+.insights .trackerRow {
+  margin: 12px 0;
+  gap: 10px;
+}
+.insights .trackerRow a {
+  padding: 9px 14px;
+  border-radius: 10px;
+}
+.insights .trackerRow span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+}
+.insights .trackerRow .mark {
+  width: 21px;
+  height: 21px;
+}
+.insights .trackerRow b {
+  font-size: 17px;
+}
+.charts .overview {
+  grid-column: 1/-1;
+}
+@media (min-width: 1240px) {
+  .insights .charts {
+    grid-template-columns: minmax(0, 1.55fr) minmax(395px, 1fr) minmax(275px, 0.76fr);
+  }
+  .charts .overview {
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: space-between;
+    gap: 12px;
+    padding: 20px;
+  }
+  .charts .annual,
+  .charts #focus {
+    grid-column: 1/-1;
+    padding: 0;
+  }
+  .charts .overview button {
+    border: 0;
+    border-top: 1px solid #395781;
+    padding: 8px 0 0;
+  }
+  .charts #focus {
+    padding-top: 12px;
+  }
+  .charts .overview b {
+    font-size: 22px;
+  }
+  .charts #focus b {
+    font-size: 17px;
+    margin-top: 1px;
+  }
+}
+@media (min-width: 981px) {
+  .months button {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    column-gap: 8px;
+    padding: 7px 4px;
+  }
+  .months button :is(.techlogo, .mark) {
+    width: 28px;
+    height: 28px;
+    padding: 3px;
+    margin: 0;
+    border-radius: 7px;
+  }
+  .months progress {
+    grid-column: 1/-1;
+    margin: 6px 0 0;
+    height: 3px;
+  }
+  .months {
+    margin: 12px 0 24px;
+  }
+}
+#roadmap-list {
+  margin-top: 16px;
+}
+#results {
+  container-type: inline-size;
+}
+#results .milestone {
+  padding: 14px 18px;
+  gap: 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+}
+#results .when {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+#results .when small {
+  margin: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+#results .detail span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  margin-top: 2px;
+}
+#results .detail b {
+  font-size: 16px;
+}
+#results .board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.lane {
+  container-type: inline-size;
+  --lane: #899ab5;
+}
+.lane-1 {
+  --lane: #5289ef;
+}
+.lane-2 {
+  --lane: #e86b59;
+}
+.lane-3 {
+  --lane: #23ac87;
+}
+.lane-4 {
+  --lane: #dc9627;
+}
+.lane h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 4px 0 12px;
+  font-size: 12px;
+}
+.lane h3:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--lane);
+}
+.lane h3 span {
+  background: var(--line);
+  padding: 2px 8px;
+  border-radius: 12px;
+  letter-spacing: 0;
+}
+.laneCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+  gap: 12px;
+}
+#results .lane .milestone {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  margin: 0;
+  padding: 16px;
+  gap: 12px;
+  border-radius: 12px;
+}
+#results .lane .when {
+  grid-column: 1/-1;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+@container (min-width: 1200px) {
+  .laneCards {
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  }
+}
+@container (max-width: 600px) {
+  #results > .milestone {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px;
+    gap: 9px;
+  }
+  #results > .milestone .detail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #results > .milestone .when {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-content: end;
+    font-size: 13px;
+  }
+  #results > .milestone .badge {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  #results > .milestone .chevron {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  .insights .trackerRow span {
+    display: block;
+  }
+  .insights .trackerRow a {
+    padding: 9px;
+  }
+  .insights .graph {
+    padding: 14px;
+  }
+  #results .lane .detail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.planNav,
+#roadmap-list {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.planNav {
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.planNav .workspaceNav {
+  margin: 0;
+  border: 0;
+}
+#toggleCharts {
+  font-size: 13px;
+  padding: 5px 10px;
+  color: var(--muted);
+}
+#roadmap-list {
+  margin: 18px 0 12px;
+}
+#roadmap-list .tools {
+  order: 4;
+  margin-left: auto;
+}
+#roadmap-list .periods {
+  margin: 0;
+  gap: 5px;
+}
+#roadmap-list h2 {
+  font-size: 22px;
+}
+#roadmap-list input,
+#roadmap-list select {
+  padding: 7px 10px;
+}
+#roadmap-list #search {
+  max-width: 210px;
+}
+@media (min-width: 981px) {
+  [data-page="technical"] .bar {
+    min-height: 66px;
+  }
+  [data-page="technical"] main {
+    padding-top: 20px;
+  }
+  .heading {
+    margin-bottom: 12px;
+  }
+  .heading h1 {
+    font-size: 34px;
+  }
+  .insights .graph {
+    padding: 14px 18px;
+  }
+  .insights .mix {
+    margin-top: 6px;
+  }
+  .insights .mix small {
+    padding: 1px 0;
+  }
+  .insights .mix svg {
+    max-width: 148px;
+  }
+  .insights .plot {
+    margin: 4px 0;
+  }
+  .insights .pairbars {
+    height: 98px;
+  }
+  .insights .graph p {
+    margin-bottom: 6px;
+  }
+  .insights .graph h2 {
+    font-size: 18px;
+  }
+  .insights,
+  .months {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 980px) {
+  .planNav {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+  #roadmap-list .tools {
+    width: 100%;
+    margin: 0;
+  }
+  #roadmap-list #search {
+    max-width: 100%;
+  }
+  #roadmap-list .periods {
+    order: 3;
+    width: 100%;
+  }
+}
+
+@media (max-width: 980px) {
+  .months:not(:has(+ .sequence)) {
+    display: none;
+  }
+  .planNav {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .planNav .workspaceNav {
+    flex: 1;
+    min-width: 0;
+  }
+  .planNav .workspaceNav a {
+    font-size: 13px;
+    padding: 7px 5px;
+  }
+  [data-page="technical"] main {
+    padding-top: 16px;
+  }
+  .heading {
+    margin-bottom: 12px;
+  }
+  .heading .kicker {
+    display: none;
+  }
+  .heading .actions {
+    gap: 6px 10px;
+  }
+  .heading .actions button,
+  .heading .actions a {
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+  #roadmap-list {
+    gap: 8px;
+  }
+  #roadmap-list select,
+  #roadmap-list input {
+    padding: 6px 7px;
+    font-size: 13px;
+  }
+  #roadmap-list .tools {
+    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  #roadmap-list #search {
+    min-width: 0;
+  }
+  #roadmap-list .periods button {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 520px) {
+  .planNav .workspaceNav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .planNav .workspaceNav a {
+    font-size: 12px;
+    padding: 5px 0;
+  }
+  #toggleCharts {
+    font-size: 12px;
+  }
+  #roadmap-list .periods button {
+    font-size: 12px;
+    padding: 6px 7px;
+  }
+}
+@media (max-width: 370px) {
+  .planNav .workspaceNav .mark {
+    display: none;
+  }
+  #roadmap-list .tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  #roadmap-list #search {
+    grid-column: 1/-1;
+  }
+}
