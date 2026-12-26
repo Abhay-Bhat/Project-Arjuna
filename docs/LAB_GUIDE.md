@@ -1,0 +1,2 @@
+﻿# Starter labs
+The 40 LAB identifiers are the reference scenarios from Section 9. Filter Labs by domain, choose a record and save an estimate, result, evidence, notes and review date. Default estimates are 60 minutes. Use disposable personal environments, synthetic inputs and authorized infrastructure only. The app does not run commands. Individual setups, progressive hints, solutions and automated verification remain future work.

@@ -1,0 +1,27 @@
+# Phase 1 progress
+
+Implemented four shared themed entry points, public seed, editable technical timeline and board, milestone filters, effort, evidence, dependencies, status history, aggregate Home metrics and JSON/CSV export. Added browser-local persistence, tab updates and a Supabase adapter for email accounts, password reset, PostgreSQL and Realtime. Config is blank by default. Database scripts are not applied remotely.
+
+Verified in Edge using the bundled Node and Playwright runtime. The web test covered 20 page/width combinations, two simultaneous tabs, retained drafts, history, theme persistence, filters, export, import and Home counts. PGlite checks passed for valid and invalid writes, isolation, history, stale revisions and anonymous denial. No hosted sign-in, remote subscriptions, multi-device sessions or live Pages deployment were tested. Docker is unavailable on PATH. No public deployment performed.
+
+Next steps are hosted validation and Phase 2 per IMPLEMENTATION_PLAN.md. Later modules, including time tracking, certification and independent assessment metrics, remain pending. Seed defaults are public and minutes are unset until estimated. Only edited rows are persisted. Dependencies are informational. No automatic rescheduling or field-level merging. Themes are device-local. Cloud writes require connectivity. A JSON import restores latest snapshots only and never replaces an edited row. Browser rendering loads all records for this personal 2027 plan. Load testing beyond the personal workspace is pending.
+
+## Multi-certification update
+
+Added the 17-entry plan catalog, shared evidence and objectives, scenario previews, workload warnings, independent readiness gates, attempts, certification costs, renewal advice and timeline/calendar views. Added an additive SQL migration, independent local storage and free-tier gated CI. The roadmap's 12 default tracks and saved milestone IDs are unchanged.
+
+Local checks passed for static policy, clean lockfile installation with integrity verification, certification calculations, PostgreSQL constraints and isolation, and Playwright flows including shared evidence on Edge. GitHub-hosted execution and hosted Supabase are unverified. No remote resources provisioned.
+
+Catalog information remains unverified until the user supplies a source and verification date. Month-only windows use first and last days for visualization. Future entries default to 2028 as a planning placeholder. Unknown exam costs remain blank. Activity evidence and workplace experience are user-entered. Links are application-managed. Overlap detection depends on preparation dates. Certification JSON export has no automatic restore UI. Local and cloud workspaces remain separate.
+
+## Curriculum v1 and visual dashboard
+
+Implemented Phase 1 curriculum and navigation on the existing local and Supabase shell. Partial Phase 2 covers time logging, the skills heatmap, dated assessments and starter lab records. Added the exam alignment view and CSV. See CURRICULUM_COVERAGE.md for generated counts and CERTIFICATION_VERIFICATION.md for verification limits.
+
+Local checks used python data/build.py, node tests/seed.cjs --report, tests/policy.cjs, tests/database.cjs, tests/certifications.cjs and Playwright with Edge. Verified HTTP delivery of all four pages and their scripts and styles using Python on loopback. Reviewed light/dark screens and checked seven technical views at 320px. Docker CLI unavailable. No live migration, hosted sign-in, CI run or deployment performed.
+
+Next increment is Phase 2 weekly planning, workload modes, configurable learning stages and detailed lab instructions. Other incomplete areas include interactive command practice, full credential verification and supplementary topics, question bank, AI independence, portfolio workflows, technical reports, complete learning restore and release hardening. The current navigation uses tabs. No external assessor validates user-provided evidence. Existing browser storage and roadmap progress are unchanged.
+Final local Playwright run passed including topic updates, skill validation, study persistence, all 40 lab entries, five CKA groups, certification workflows and the four-page 20-layout regression set. Seed, policy, PostgreSQL and certification tests passed locally. The Git diff whitespace check reported only line-ending conversion warnings.
+
+## Responsive roadmap refinement
+Removed the fixed page width, grouped overview panels, added a chart toggle and shortened milestone and certification cards. Board lanes use available width and hide empty groups. Full details remain in the editors. No schema or saved-record changes. The Edge regression suite passed including 24 page-width combinations. Checked the board and timeline at eight widths from 320 to 2560 pixels. Policy, seed, database and certification checks passed. Updated the local previews. No deployment.

@@ -1,0 +1,2 @@
+﻿# Learning methodology
+Choose a monthly objective. Inspect the domain's suggested module order. Learn the concept, practice in a personal lab, implement it independently and record the verification. Explain failures and record a review date. Log actual time separately. A completed topic does not validate a competency. Use Skills for a dated evidence assessment. Never enter workplace secrets or proprietary logs.
