@@ -492,6 +492,163 @@ const Finance = (() => {
       "Enter one amount you expect to earn or spend each month, such as rent. This is a plan and won’t record a payment.",
     FX: "Enter how many Indian rupees one UAE dirham buys on the selected date. Use a quote you trust.",
   };
+  const sectionHelp = {
+    ...help,
+    Employment:
+      "Keep your salary package, allowances and notice period here. Record each salary payment under Transactions.",
+    Dependency:
+      "Link two items that rely on each other, such as a card secured by a deposit. Skip this if nothing is linked.",
+    Recurring:
+      "Set up a repeating item such as rent. Confirm each occurrence when it happens so it can become a transaction.",
+    Reconciliation:
+      "Check your records against a bank statement. Enter the statement dates, opening balance and closing balance to find differences.",
+    Remittance:
+      "Keep the sending amount, received amount and fees for money sent abroad. Use Transactions → Full form for the actual transfer between accounts.",
+    Card: "Add a credit card once with its limit, billing cycle and due date. Use only the last four digits for identification.",
+    Statement:
+      "Track one credit card bill at a time. Enter the amount billed, minimum due, due date and amount paid as available.",
+    Loan: "Estimate loan payments using the principal, annual interest rate and term in months. Add any planned extra payment.",
+    FD: "For a fixed deposit, copy the principal, rate, compounding terms and maturity date from the deposit receipt.",
+    PPF: "Track a Public Provident Fund account. Use the annual statement for the opening balance, contributions and maturity date.",
+    EPF: "Track an Employees’ Provident Fund account, employer, service dates and pension or transfer details.",
+    Equity:
+      "List individual shares you hold. Use Trade for purchases and sales, and Balances → Full form for a dated market value.",
+    Fund: "Register a mutual fund and any scheduled contributions. Add individual purchases and sales under Trade.",
+    International:
+      "Record overseas investments, broker and country details for later review. Skip this if you only invest domestically.",
+    Gold: "Estimate resale value from weight, purity, pure gold price and resale costs. Use the same weight unit for the price and quantity.",
+    Property: "List land or buildings you own. For a future purchase, start with Goal instead.",
+    "Other asset":
+      "Use this for valuables outside the listed categories. Enter an actual valuation under Balances → Full form when you know it.",
+    Trade:
+      "Record a purchase, sale or distribution for an investment you already added. Copy quantities, prices and fees from your broker.",
+    IPS: "Write an investment policy statement. Set your preferred investment mix and how far it can drift before you review it.",
+    Exposure:
+      "Record how much of an investment is tied to one issuer. Use this to spot overlap between funds.",
+    Goal: "Describe something you are saving for. Enter a target amount and deadline. Add a minimum or stretch amount if helpful.",
+    Allocation:
+      "Set aside part of an eligible asset for a goal. Add the goal and balance first. Approval reserves the amount in your plan without moving money.",
+    Scenario:
+      "Try a what-if plan, such as a change in salary or a career break. Assumptions here do not change your actual balances.",
+    Commitment:
+      "Track an upcoming cost such as an exam fee. Mark whether your budget already includes it to avoid counting it twice.",
+    Gate: "List a condition you want to meet before a decision, such as having enough savings for a break. Record evidence when you check it.",
+    Decision: "Keep a record of a choice, why you made it and when to revisit it.",
+    Policy:
+      "Copy the cover, premium, payment dates and exclusions from an insurance policy. Leave uncertain cover blank.",
+    Rider:
+      "Add optional insurance cover attached to an existing policy, including its extra premium and expiry date.",
+    Nominee:
+      "Track whose nomination you need to verify. This record does not change a nomination with your provider.",
+    Travel:
+      "Record the country and dates of a stay for day counting. Keep travel evidence for a professional residency review.",
+    Tax: "Collect income, tax withheld and refunds by financial year for your adviser. This does not file a return.",
+    Rule: "Save an official source, when it applies and when you checked it. Record professional confirmation separately.",
+    Compliance:
+      "Track paperwork or reviews with a deadline, such as updating account details. Add supporting evidence when available.",
+    Document:
+      "Keep a reference or a small PDF or image with an expiry date. Avoid uploading credentials or full identity numbers.",
+    Review: "Schedule a regular financial checkup and record what you reviewed.",
+    Reminder: "Add a one-off due date you want to see in your review inbox.",
+    Journal: "Write a note about a financial event or lesson without changing balances.",
+    Summary:
+      "Start here to see your totals and the next suggested step. Open detailed planning only when you need it.",
+    Reports:
+      "Review a period or export a copy for yourself or an adviser. Keep exported files private.",
+    Settings:
+      "Choose currency and dashboard preferences, load your private plan, manage backups or change your secrets.",
+    Trash: "Restore deleted records or remove them permanently from the current vault.",
+  };
+  const sectionName = (k) =>
+    simpleNames[k] ||
+    {
+      Summary: "Overview",
+      FD: "Fixed deposits (FD)",
+      IPS: "Investment policy (IPS)",
+      Gate: "Readiness checks",
+      Entry: "Transactions",
+    }[k] ||
+    k;
+  function directory() {
+    const sections = {
+      "Everyday money": ["Summary", ...Object.keys(simpleNames)],
+      ...S.groups,
+      "Manage your data": ["Reports", "Settings", "Trash"],
+    };
+    return panel(
+      "Where should I enter this?",
+      note(
+        "Start with Bank accounts and Balances. Use only the sections that match your situation. Select a name to open it.",
+      ) +
+        Object.entries(sections)
+          .map(
+            ([group, keys], i) =>
+              '<details class="fguide" ' +
+              (i === 0 ? "open" : "") +
+              "><summary>" +
+              e(group) +
+              "</summary>" +
+              keys
+                .filter((k) => !i || !simpleNames[k])
+                .map(
+                  (k) =>
+                    "<div>" + button("go", sectionName(k), k) + note(sectionHelp[k]) + "</div>",
+                )
+                .join("") +
+              "</details>",
+          )
+          .join(""),
+    );
+  }
+  function trash() {
+    const deleted = doc.rows
+      .filter((r) => r.deleted)
+      .sort((a, b) => b.deleted.localeCompare(a.deleted));
+    return panel(
+      "Trash",
+      note(
+        sectionHelp.Trash +
+          " Items here are excluded from totals. Restore linked accounts before their transactions.",
+      ) +
+        (!deleted.length
+          ? note("Trash is empty.")
+          : masked
+            ? button("mask", "Reveal to manage deleted records")
+            : table(
+                ["Record", "Section", "Record date", "Deleted (UTC)", "Actions"],
+                deleted.map((r) => [
+                  e(r.label),
+                  e(sectionName(r.kind)),
+                  e(r.date),
+                  e(r.deleted.slice(0, 10)),
+                  tools(
+                    button("recover", "Restore", r.id),
+                    button("purge", "Delete permanently", r.id),
+                  ),
+                ]),
+              )),
+    );
+  }
+  function linkedTo(list, all) {
+    const ids = new Set(list.map((r) => r.id));
+    return all.filter((r) => !ids.has(r.id) && Object.keys(S.refs).some((k) => ids.has(r[k])));
+  }
+  function explainLinks(links) {
+    return modal(
+      "Linked records",
+      note(
+        "Keep these links intact by removing or changing the listed records first. Items in Trash must be restored and edited or permanently deleted before their parent can be permanently deleted.",
+      ) +
+        table(
+          ["Section", "Record", "Date"],
+          links.map((r) => [
+            e(sectionName(r.kind)) + (r.deleted ? " (Trash)" : ""),
+            e(show(r.label)),
+            e(r.date),
+          ]),
+        ),
+    );
+  }
   const bankAccounts = () => of("Account").filter((r) => r.status !== "Closed" && r.currency);
   function quickFields(k) {
     const accounts = bankAccounts();
@@ -652,7 +809,10 @@ const Finance = (() => {
         table(
           ["Field", "Value"],
           S.keys(k).map((x) => [e(S.title(k, x)), e(find(old[x])?.label || old[x] || "Unknown")]),
-        ) + note("Correct errors by archiving this record and entering an evidenced replacement."),
+        ) +
+          note(
+            "To correct an error, close this window, delete the record and enter the corrected details.",
+          ),
       );
     const token = epoch;
     form(
@@ -735,9 +895,10 @@ const Finance = (() => {
               ? a.date.localeCompare(b.date)
               : b.date.localeCompare(a.date),
         );
+    pageNo = Math.min(pageNo, Math.max(0, Math.ceil(list.length / 15) - 1));
     const slice = list.slice(pageNo * 15, pageNo * 15 + 15);
     return panel(
-      (simpleNames[k] || k) + " · " + all.length,
+      sectionName(k) + " · " + all.length,
       (help[k]
         ? note(help[k]) +
           (masked
@@ -747,12 +908,12 @@ const Finance = (() => {
                   ? button("quick", "Add a bank account first", "Account", true)
                   : button("quick", "Quick add", k, true),
               ))
-        : "") +
+        : note(sectionHelp[k])) +
         tools(
           button("add", help[k] ? "Full form" : "Add " + k, k, !help[k]),
           button("import", "Import table", k),
           button("batch", "Import history"),
-          button("bulk", "Archive selected"),
+          button("bulk", "Delete selected"),
         ) +
         '<form id="ffind">' +
         input("q", "Filter", filter) +
@@ -781,6 +942,7 @@ const Finance = (() => {
                   e(r.currency),
                 tools(
                   button("edit", "Open", r.id),
+                  button("delete", "Delete", r.id),
                   button("history", "History", r.id),
                   r.attachment ? button("attachment", "Download", r.id) : "",
                   k === "Recurring" ? button("confirm", "Confirm occurrence", r.id) : "",
@@ -946,13 +1108,20 @@ const Finance = (() => {
     if (batch)
       check(
         list.every((r) => r.version === 1),
-        "A batch row was edited. Review and archive individually.",
+        "A batch row was edited. Review and delete individually.",
       );
+    check(!masked, "Select Reveal before deleting records.");
+    const links = linkedTo(list, rows());
+    if (links.length) return explainLinks(links);
     form(
-      batch ? "Roll back import" : "Archive records",
-      note(
-        list.length + " records will be excluded. Existing dependencies may prevent this change.",
-      ),
+      batch
+        ? "Roll back import"
+        : "Delete " + (list.length === 1 ? "record?" : list.length + " records?"),
+      note("These records will leave your totals. You can restore them from Trash.") +
+        table(
+          ["Record", "Section", "Date"],
+          list.map((r) => [e(r.label), e(sectionName(r.kind)), e(r.date)]),
+        ),
       () =>
         change(
           batch ? "Roll back import" : "Soft delete",
@@ -966,7 +1135,7 @@ const Finance = (() => {
           },
           { snapshot: true },
         ),
-      "Approve archive",
+      batch ? "Roll back import" : "Move to Trash",
     );
   }
   function horizon() {
@@ -1499,7 +1668,8 @@ const Finance = (() => {
   function reports() {
     return panel(
       "Report period",
-      pick("period", "Through " + asof, ["Monthly", "Quarterly", "Annual", "CA year"], period) +
+      note(sectionHelp.Reports) +
+        pick("period", "Through " + asof, ["Monthly", "Quarterly", "Annual", "CA year"], period) +
         note(
           "Exports follow the mask. Unmasked reports leave the encrypted vault. Print to PDF through your browser.",
         ) +
@@ -1520,7 +1690,8 @@ const Finance = (() => {
     return (
       panel(
         "Display and reporting",
-        '<form id="preferences">' +
+        note(sectionHelp.Settings) +
+          '<form id="preferences">' +
           pick("base", "Base currency", ["AED", "INR"], doc.settings.base) +
           pick("zone", "Calendar zone", ["Asia/Dubai", "Asia/Kolkata", "UTC"], doc.settings.zone) +
           input(
@@ -1572,13 +1743,7 @@ const Finance = (() => {
           .map((x) => note(x.at + " · " + x.action))
           .join("") || note("No edits yet."),
       ) +
-      panel(
-        "Archived records",
-        doc.rows
-          .filter((r) => r.deleted)
-          .map((r) => button("recover", show(r.label), r.id))
-          .join("") || note("No archived items."),
-      )
+      panel("Deleted records", button("go", "Open Trash", "Trash"))
     );
   }
   function render() {
@@ -1624,11 +1789,13 @@ const Finance = (() => {
       header +
       '<div class="fshell"><aside aria-label="Finance sections">' +
       menu("Summary", "Overview") +
+      menu("Guide", "Section guide") +
       Object.entries(simpleNames)
         .map(([k, label]) => menu(k, label))
         .join("") +
       menu("Reports") +
       menu("Settings") +
+      menu("Trash") +
       Object.entries(S.groups)
         .map(
           ([k, values]) =>
@@ -1639,7 +1806,7 @@ const Finance = (() => {
             "</summary>" +
             values
               .filter((x) => !simpleNames[x])
-              .map((x) => menu(x))
+              .map((x) => menu(x, sectionName(x)))
               .join("") +
             "</details>",
         )
@@ -1648,13 +1815,17 @@ const Finance = (() => {
     const body = q("#fbody");
     try {
       body.innerHTML =
-        tab === "Summary"
-          ? summary()
-          : tab === "Reports"
-            ? reports()
-            : tab === "Settings"
-              ? settings()
-              : records(tab) + details(tab);
+        tab === "Guide"
+          ? directory()
+          : tab === "Trash"
+            ? trash()
+            : tab === "Summary"
+              ? summary()
+              : tab === "Reports"
+                ? reports()
+                : tab === "Settings"
+                  ? settings()
+                  : records(tab) + details(tab);
     } catch (err) {
       body.innerHTML = panel(
         "Check inputs",
@@ -1737,13 +1908,43 @@ const Finance = (() => {
         rows().filter((r) => r.batch === v),
         v,
       );
+    if (a === "delete") return archive([find(v)]);
+    if (a === "purge") {
+      const r = doc.rows.find((x) => x.id === v && x.deleted);
+      check(r && !masked, "Reveal the deleted record first.");
+      const links = linkedTo([r], doc.rows);
+      if (links.length) return explainLinks(links);
+      return form(
+        "Permanently delete record?",
+        note(sectionName(r.kind) + " · " + r.label + " · " + r.date) +
+          note(
+            "This removes the record, its revisions and any attachment from this vault. You cannot undo it in Trash. Older backups and checkpoints may still contain copies.",
+          ) +
+          input("confirmation", "Type DELETE to confirm", "", "text", "required"),
+        (values) => {
+          check(values.confirmation === "DELETE", "Type DELETE in capital letters.");
+          return change("Permanently delete record", (d) => {
+            d.rows = d.rows.filter((x) => x.id !== v);
+          });
+        },
+        "Delete permanently",
+      );
+    }
     if (a === "bulk")
       return archive(
         Array.from(main.querySelectorAll("[data-row]:checked"), (el) => find(el.dataset.row)),
       );
     if (a === "recover")
       return change("Restore archived record", (d) => {
-        const r = d.rows.find((x) => x.id === v);
+        const r = d.rows.find((x) => x.id === v && x.deleted);
+        check(r && !masked, "Reveal the deleted record first.");
+        for (const field of Object.keys(S.refs)) {
+          const parent = d.rows.find((x) => x.id === r[field] && x.deleted);
+          check(
+            !parent,
+            parent ? "Restore " + sectionName(parent.kind) + " · " + parent.label + " first." : "",
+          );
+        }
         delete r.deleted;
         r.version++;
       });

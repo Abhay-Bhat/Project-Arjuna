@@ -24,3 +24,11 @@ Unlock on the same browser and select Reveal in private. If you have a private p
 5. **Exchange rates** — when combining currencies, enter the number of rupees per dirham on the quote date. Old transactions retain their original exchange rates.
 
 Open Detailed overview and planning when ready. Lock Finance when finished.
+
+### Choosing a section and removing a record
+
+Open Finance → Section guide. Expand a group, read the examples and select a section name to go there. You can skip sections that do not apply. Bank accounts identify where money sits, Balances record a total on a date, Transactions track money received and paid, and Budget holds expectations. The other groups cover borrowing, investments, future plans, protection and record keeping.
+
+To remove a mistake, unlock Finance, select Reveal in private and open the relevant section. Choose Delete on the row or tick several visible records and use Delete selected. Review the names and dates, then choose Move to Trash. Cancel with the close button. Totals exclude deleted items immediately.
+
+Use Trash → Restore to reverse a deletion. Restore parent accounts before linked records. If you replaced an item with another for the same date, resolve duplicate conflicts first. Delete permanently requires typing DELETE. It removes that row, its revision history and its attachment from the current vault. Audit events remain. Old checkpoints, backups and downloaded files can still contain earlier copies. Manage those separately. If Finance shows Linked records, review the listed records before proceeding. Nothing linked is silently deleted.

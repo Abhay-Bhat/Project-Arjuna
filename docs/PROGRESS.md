@@ -45,3 +45,7 @@ See [Finance design, interfaces, phased verification, recovery and open items](F
 ## Guided Finance entry
 
 Finance now suggests an action based on existing accounts and dated balances. The first five everyday tools have short forms. Advanced modules and the detailed overview remain available. Quick entries use the existing validation, approval, audit and encryption paths. No schema migration or profile reset. Browser coverage includes zero balance, approved income, monthly budget, restore and study history preservation.
+
+## Finance section guide and record removal
+
+Added a linked guide and inline instructions for every Finance record type. Previous archived rows appear in Trash using the existing deletion marker. Single and selected deletion, restoration and explicit permanent removal use the existing encrypted transaction, dependency validation and audit flow. No migration. Synthetic Playwright cases cover guide completeness, navigation, linked record protection, cancellation, exclusion from savings, restoration and permanent removal confirmation.

@@ -316,3 +316,43 @@ dialog:has(.fform) .flex {
   max-width: 80ch;
   line-height: 1.6;
 }
+
+.fguide {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.fguide summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 6px 0;
+  color: var(--mint);
+}
+.fguide > div {
+  display: grid;
+  grid-template-columns: minmax(145px, 22%) 1fr;
+  gap: 16px;
+  align-items: center;
+  margin-top: 10px;
+}
+.fguide button {
+  text-align: left;
+  white-space: normal;
+}
+.fguide .fnote {
+  line-height: 1.5;
+  margin: 0;
+  max-width: 76ch;
+}
+.finance button:is([data-fin="delete"], [data-fin="purge"], [data-fin="bulk"]) {
+  color: #b42333;
+  border-color: currentColor;
+}
+[data-theme="dark"] .finance button:is([data-fin="delete"], [data-fin="purge"], [data-fin="bulk"]) {
+  color: #ff9caa;
+}
+@media (max-width: 700px) {
+  .fguide > div {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

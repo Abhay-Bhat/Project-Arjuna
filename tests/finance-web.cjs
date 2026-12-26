@@ -132,6 +132,14 @@ const assert = require("node:assert/strict");
         ["'=1", "a&b"],
       ],
     );
+    await section("Guide");
+    const topics = await p.evaluate(() => Object.keys(FinanceSchema.fields));
+    for (const name of topics) {
+      const row = p.locator('.fguide div:has(button[data-key="' + name + '"]) .fnote');
+      assert((await row.textContent()).length > 30, name);
+    }
+    await p.locator(".fguide button[data-key=Budget]").click();
+    await p.locator("#fbody [data-fin=quick][data-key=Budget]").waitFor();
     for (const name of await p.evaluate(() => Object.keys(FinanceSchema.fields))) {
       await section(name);
       assert.equal(
@@ -160,6 +168,42 @@ const assert = require("node:assert/strict");
     await close();
     await p.locator(".fmore summary").click();
     await p.getByText("Planned monthly outflow").waitFor();
+    await section("Account");
+    await button("delete");
+    await p.getByText("Linked records", { exact: true }).waitFor();
+    await p.click("#close");
+    await section("Entry");
+    await button("delete");
+    await p.click("#close");
+    assert.equal(await p.locator("main [data-row]").count(), 1);
+    await button("delete");
+    await submit();
+    await close();
+    await section("Summary");
+    assert.doesNotMatch(await p.locator("#fbody > .ftiles").innerText(), /123\.00/);
+    await section("Trash");
+    await p.locator("tr").filter({ hasText: "Test credit" }).locator("[data-fin=recover]").click();
+    await p.getByText("Test credit", { exact: true }).waitFor({ state: "hidden" });
+    await section("Summary");
+    assert.match(await p.locator("#fbody > .ftiles").innerText(), /123\.00/);
+    await section("Budget");
+    await p.check("main [data-row]");
+    await button("bulk");
+    await submit();
+    await close();
+    await section("Trash");
+    const budgetRow = p.locator("tr").filter({ hasText: "Test budget" });
+    await budgetRow.locator("[data-fin=purge]").click();
+    await fill({ confirmation: "no" });
+    await submit();
+    await p
+      .locator("#error")
+      .getByText(/capital letters/)
+      .waitFor();
+    await fill({ confirmation: "DELETE" });
+    await submit();
+    await close();
+    assert.equal(await budgetRow.count(), 0);
     await section("Settings");
     const backup = p.waitForEvent("download");
     await button("backup");
