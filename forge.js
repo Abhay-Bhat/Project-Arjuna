@@ -1,8 +1,5 @@
 const statuses = ["Not started", "In progress", "Blocked", "Completed", "Deferred"];
 const priorities = ["P0", "P1", "P2"];
-const monthNames = Array.from({ length: 12 }, (_, m) =>
-  new Date(2027, m, 1).toLocaleString("en", { month: "long" }),
-);
 const now = new Date();
 const focus = now.getFullYear() < 2027 ? 0 : now.getFullYear() > 2027 ? 11 : now.getMonth();
 const dateKey = (d) =>
@@ -19,11 +16,6 @@ const view = {
   status: "",
   search: "",
 };
-const escapeText = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-  );
 const monthOf = (row) => Number(row.date.slice(5, 7)) - 1;
 const shortDate = (date) =>
   new Date(date + "T12:00").toLocaleDateString("en-GB", { month: "short", day: "numeric" });

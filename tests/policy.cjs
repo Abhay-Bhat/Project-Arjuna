@@ -24,6 +24,7 @@ assert.match(read("store.js"), /script\.integrity\s*=\s*"sha384-[\w+/]{64}"/);
 for (const [file, table] of [
   ["database.sql", "forge_milestones"],
   ["certifications.sql", "forge_cert_records"],
+  ["mission.sql", "mission_records"],
   ["learning.sql", "forge_learning"],
 ]) {
   assert(read(file).includes("alter table public." + table + " enable row level security"));
