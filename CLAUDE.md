@@ -7,14 +7,8 @@
 - Delete the remote branch after merging: `git push origin --delete <branch>`.
 - Bump the `?v=N` cache-busting query string on any CSS/JS file you touch.
 - After merging to main, push main to gh-pages: `git push origin main:gh-pages`.
+## Static website
 
-## Stack
-- Vanilla JS (no framework). No React, no bundler.
-- Single-page app: `index.html` + `/js/*.js` + `/css/styles.css`.
-- State lives in `AppState` (IndexedDB via `Storage`, with localStorage fallback).
-- `window.ArjunaHealth` is exported by `js/health-data.js`.
-
-## Conventions
-- All new CSS variables go in `:root` / `[data-theme="light"]` blocks at the top of `styles.css`.
-- Class names follow existing patterns: `pane-card`, `section-title`, `qc-*`, `ms-*`, etc.
-- Never add comments explaining *what* code does; only add one-liners for non-obvious *why*.
+- Keep the four HTML entry points, shared app.js and styles.css build-free.
+- Use relative paths for GitHub Pages and verify all links at mobile and desktop widths.
+- Keep private records out of published files.

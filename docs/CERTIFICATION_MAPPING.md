@@ -1,0 +1,4 @@
+﻿# Mapping and evidence
+The Exam mapping view follows the supplied domain alignment framework. Each certification ID points to objective groups in alignment.js, each with expandable module/lab references. Selecting a module opens matching topics. Official weights describe the exam, never user achievement. The CSV expands the module-to-topic links, with partial or supporting coverage labeled provisional. No direct verified topic coverage is claimed. Source notes without explicit codes remain text. Supplementary topic creation and provider-by-provider official objective import remain pending.
+
+The existing Certification Center remains the editable source for personal readiness. Evidence is linked to one or more personal objectives, separately from reference mappings. Neither catalog completion nor opening a guide updates readiness.
