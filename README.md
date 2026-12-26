@@ -6,14 +6,18 @@ Home, Technical Plan, UPSC and Financials are static HTML entry points compatibl
 
 Run `docker compose up --build` and visit http://localhost:8080/technical.html or run `python -m http.server 8080 --bind 127.0.0.1` from the repository root. Use a stable origin, since local data belongs to that browser, hostname and port. Avoid file URLs. The container serves only the web assets. It does not run a database.
 
-With blank config.js, IndexedDB stores edits on this device. This is an unauthenticated workspace. Export JSON from Technical Plan → Data before switching devices, clearing site storage or enabling cloud sync.
+With blank config.js, IndexedDB stores edits on this device. This is an unauthenticated workspace. Export JSON from Technical Plan → Import / export before switching devices, clearing site storage or enabling cloud sync.
 
 ## Enable sign-in and shared data
 
-1. Use a dedicated Supabase project. Run database.sql once in its SQL editor. It expects Supabase Auth roles and the supabase_realtime publication.
+The deployed study workspace is already configured. Select Sign in → Create account on Home or either study page. Use the email on your Supabase team with the [default mail service](https://supabase.com/docs/guides/auth/auth-smtp). Open the confirmation link in the same browser. If you already registered, use Sign in. The Supabase dashboard account and app account are separate. Finance stays on this device and retains its existing local profile.
+
+For a new installation only
+
+1. Use a dedicated Supabase project. Verify a backup, then apply database.sql, certifications.sql, learning.sql and mission.sql once in that order. It expects Supabase Auth roles and the supabase_realtime publication.
 2. In Authentication enable email/password, email confirmation, at least 12-character passwords and appropriate rate limits. Set the site URL and allow the exact recovery/confirmation URLs, e.g. https://YOUR-ACCOUNT.github.io/Project-Arjuna/technical.html and http://localhost:8080/technical.html. Open email links in the initiating browser for PKCE.
 3. Set url and publishableKey in config.js to the project URL and browser publishable key. Never supply secret keys. Rebuild the local container after edits. When ready, serve the four pages, scripts, stylesheet and assets folder from the configured Pages branch root. The previous site used gh-pages.
-4. Create and confirm an account. Sign in on each device with that account. Only unsaved starter content is visible when signed out. Import an existing local JSON backup once, if applicable. Confirm that the indicator says Live on both devices. Try the checks in docs/TESTING.md before relying on sync.
+4. Create and confirm an account. Sign in on each device with that account. Signed-out browsers start in local mode. Cloud workspaces are separate. Nothing automatically uploads local progress. To copy eligible roadmap milestones, export JSON locally and preview the import after signing in. Other module exports and past revisions are separate. Sign out to return to local study data. Reload previously open tabs after switching workspaces. Confirm that the indicator says Live on both devices. Try the checks in docs/TESTING.md before relying on sync.
 5. For personal use, disable additional signups after registration. Keep independent backups. See docs/SECURITY.md for isolation, shared-origin risks and recovery limits.
 
 ## Use the roadmap
