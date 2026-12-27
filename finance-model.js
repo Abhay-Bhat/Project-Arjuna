@@ -162,7 +162,7 @@ const Money = (() => {
     "Property",
     "Other asset",
   ];
-  function holdingAt(data, asset, date) {
+  function holdingAt(data, asset, date, cutoff) {
     let units = decimal(asset.quantity),
       cost = decimal(asset.costBasis);
     const events = active(data)
@@ -171,7 +171,8 @@ const Money = (() => {
           r.kind === "Entry" &&
           r.status === "Posted" &&
           r.investment === asset.id &&
-          r.date <= date,
+          r.date <= date &&
+          (!cutoff || r.date !== date || !r.created || Date.parse(r.created) <= Date.parse(cutoff)),
       )
       .sort(
         (a, b) => a.date.localeCompare(b.date) || (a.created || "").localeCompare(b.created || ""),
@@ -239,8 +240,8 @@ const Money = (() => {
                   (p.date > snap.date ||
                     (p.date === snap.date &&
                       p.created &&
-                      snap.created &&
-                      p.created > snap.created)),
+                      (snap.balanceAt || snap.created) &&
+                      Date.parse(p.created) > Date.parse(snap.balanceAt || snap.created))),
               )
               .map((p) => p.amount),
           );
@@ -248,7 +249,7 @@ const Money = (() => {
         }
         const { units, cost } = holdingAt(data, a, date);
         if (known(units) && known(native) && snap) {
-          const oldUnits = holdingAt(data, a, snap.date).units;
+          const oldUnits = holdingAt(data, a, snap.date, snap.balanceAt || snap.created).units;
           if (known(snap.unitPrice)) native = mul(units, decimal(snap.unitPrice));
           else if (units !== oldUnits) native = oldUnits ? div(native * units, oldUnits) : null;
         }
