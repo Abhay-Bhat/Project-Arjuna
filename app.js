@@ -213,6 +213,10 @@ function showAccount(action = "login") {
         change: () => client.auth.updateUser(values),
       }[action]();
       if (error) throw error;
+      if (action === "login" && data.session && location.hash === "#finance-login") {
+        location.replace("./financials.html");
+        return;
+      }
       dialog.close();
       notify(
         action === "reset" || (action === "register" && !data.session)
