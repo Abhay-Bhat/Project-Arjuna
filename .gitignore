@@ -26,3 +26,6 @@ Finance_Master_Plan.md
 Finance_Implementation_Spec.md
 Codex_Master_Prompt.md
 private/
+
+*.encrypted.sql
+*.wallet

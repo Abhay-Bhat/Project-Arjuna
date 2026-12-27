@@ -1,5 +1,7 @@
 # Finance • design and verification
 
+For current synced storage, market data and editing rules, see [Daily wallet](WALLET.md). The phases below document the original local implementation.
+
 ## Phase 0 — decision and plan
 
 Starting point 79a9bdb. Keep the four static entry points and the site auth adapter, local settings, technical roadmap, curriculum, evidence, credentials, history and mission planners. The existing database uses four independent local stores and optional owner-scoped Supabase tables. Financials was a placeholder. No Supabase configuration is active. A server that accepts private statements would change this trust boundary. Use a browser-local encrypted document and pure calculation functions instead. No new API host, recurring fees, analytics, AI or market feed.

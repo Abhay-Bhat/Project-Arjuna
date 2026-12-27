@@ -82,6 +82,8 @@ const Money = (() => {
       surplus: income === null || expense === null ? null : income - expense,
     };
   }
+  const incoming = ["Income", "Refund", "Reimbursement", "Investment redemption", "Borrowing"];
+  const internal = ["Transfer", "Card repayment", "Currency conversion"];
   function postings(r, accounts) {
     if (r.status !== "Posted") return [];
     const a = accounts.get(r.account),
@@ -92,9 +94,9 @@ const Money = (() => {
       "Check account, currency, amount and fee.",
     );
     const result = [
-      { account: a.id, currency: a.currency, amount: r.flow === "Income" ? amount : -amount },
+      { account: a.id, currency: a.currency, amount: incoming.includes(r.flow) ? amount : -amount },
     ];
-    if (["Transfer", "Card repayment"].includes(r.flow)) {
+    if (internal.includes(r.flow)) {
       const b = accounts.get(r.to);
       requireValue(b && b.id !== a.id, "Choose a different destination.");
       const received = b.currency === a.currency ? amount : decimal(r.received);
@@ -116,7 +118,7 @@ const Money = (() => {
       const value = convert(decimal(r.amount), r.currency, base, decimal(r.fx)),
         fee = convert(decimal(r.fee) || 0n, r.currency, base, decimal(r.fx));
       if (
-        (["Income", "Expense"].includes(r.flow) && value === null) ||
+        (["Income", "Expense", "Refund", "Reimbursement"].includes(r.flow) && value === null) ||
         (decimal(r.fee) && fee === null)
       ) {
         missing++;
@@ -124,6 +126,7 @@ const Money = (() => {
       }
       if (r.flow === "Income") income += value;
       if (r.flow === "Expense") expense += value;
+      if (["Refund", "Reimbursement"].includes(r.flow)) expense -= value;
       expense += fee || 0n;
     }
     return {
@@ -159,6 +162,43 @@ const Money = (() => {
     "Property",
     "Other asset",
   ];
+  function holdingAt(data, asset, date) {
+    let units = decimal(asset.quantity),
+      cost = decimal(asset.costBasis);
+    const events = active(data)
+      .filter(
+        (r) =>
+          r.kind === "Entry" &&
+          r.status === "Posted" &&
+          r.investment === asset.id &&
+          r.date <= date,
+      )
+      .sort(
+        (a, b) => a.date.localeCompare(b.date) || (a.created || "").localeCompare(b.created || ""),
+      );
+    for (const r of events) {
+      const qty = decimal(r.quantity),
+        buy = r.flow === "Investment purchase";
+      requireValue(
+        (buy || r.flow === "Investment redemption") &&
+          r.currency === asset.currency &&
+          qty > 0n &&
+          known(units) &&
+          r.date >= asset.date,
+        "Choose a holding with known starting units in the payment currency and enter a valid quantity and date.",
+      );
+      units += buy ? qty : -qty;
+      requireValue(units >= 0n, "You cannot redeem more units than you hold.");
+      if (cost !== null) {
+        if (buy) cost += decimal(r.amount) + (decimal(r.fee) || 0n);
+        else if (!units) cost = 0n;
+        else if (known(r.disposedCost)) cost -= decimal(r.disposedCost);
+        else cost = null;
+        requireValue(cost === null || cost >= 0n, "Disposal cost exceeds remaining cost.");
+      }
+    }
+    return { units, cost };
+  }
   function worth(rows, base, date, days = 31) {
     const data = active(rows),
       quote = latest(
@@ -166,11 +206,17 @@ const Money = (() => {
         date,
       );
     const rate = decimal(quote?.rate);
+    const ledger = ids(data),
+      post = data
+        .filter((x) => x.kind === "Entry" && x.status === "Posted" && x.date <= date)
+        .flatMap((r) =>
+          postings(r, ledger).map((p) => ({ ...p, date: r.date, created: r.created })),
+        );
     const items = data
       .filter(
         (a) =>
           assets.includes(a.kind) &&
-          a.status !== "Closed" &&
+          (a.status !== "Closed" || a.retain === "Yes") &&
           a.aggregate !== "Yes" &&
           (!a.start || a.start <= date),
       )
@@ -179,8 +225,33 @@ const Money = (() => {
           data.filter((r) => r.kind === "Snapshot" && r.account === a.id),
           date,
         );
-        const native = decimal(snap?.amount),
-          liability = ["Loan", "Card"].includes(a.kind);
+        const liability = ["Loan", "Card"].includes(a.kind);
+        let native =
+          a.kind === "Card" && known(snap?.available) && known(a.limit)
+            ? decimal(a.limit) - decimal(snap.available)
+            : decimal(snap?.amount);
+        if (native !== null && ["Card", "Account"].includes(a.kind)) {
+          const delta = sum(
+            post
+              .filter(
+                (p) =>
+                  p.account === a.id &&
+                  (p.date > snap.date ||
+                    (p.date === snap.date &&
+                      p.created &&
+                      snap.created &&
+                      p.created > snap.created)),
+              )
+              .map((p) => p.amount),
+          );
+          native += liability ? -delta : delta;
+        }
+        const { units, cost } = holdingAt(data, a, date);
+        if (known(units) && known(native) && snap) {
+          const oldUnits = holdingAt(data, a, snap.date).units;
+          if (known(snap.unitPrice)) native = mul(units, decimal(snap.unitPrice));
+          else if (units !== oldUnits) native = oldUnits ? div(native * units, oldUnits) : null;
+        }
         const converted = convert(native, a.currency, base, rate);
         const amount = converted === null ? null : liability ? -converted : converted;
         const stale =
@@ -190,7 +261,11 @@ const Money = (() => {
               quote &&
               (Date.parse(date) - Date.parse(quote.date)) / 86400000 > days));
         const liquid =
-          a.access === "Liquid" && !liability && a.lien === "No" && a.eligible === "Confirmed";
+          a.status !== "Closed" &&
+          a.access === "Liquid" &&
+          !liability &&
+          a.lien === "No" &&
+          a.eligible === "Confirmed";
         const reserved = sum(
           data
             .filter(
@@ -204,7 +279,7 @@ const Money = (() => {
         );
         const free =
           liquid && native !== null ? convert(native - reserved, a.currency, base, rate) : null;
-        return { a, native, amount, stale, liquid, free, reserved, snap };
+        return { a, native, amount, stale, liquid, free, reserved, snap, units, cost };
       });
     const subtotal = (key) => {
       const v = items.map((i) => i[key]).filter(known);
@@ -264,6 +339,11 @@ const Money = (() => {
         if (r[key]) requireValue(map.has(r[key]), "A record depends on a missing or deleted item.");
       const a = map.get(r.account);
       if (r.kind === "Entry") {
+        if (r.investment) {
+          const holding = map.get(r.investment);
+          requireValue(holding, "Select an existing investment.");
+          holdingAt(live, holding, "9999-12-31");
+        }
         postings(r, map);
         if (r.external) {
           const k = fingerprint(r);
@@ -358,6 +438,9 @@ const Money = (() => {
     ids,
     budget,
     postings,
+    incoming,
+    internal,
+    holdingAt,
     savings,
     reconcile,
     assets,
