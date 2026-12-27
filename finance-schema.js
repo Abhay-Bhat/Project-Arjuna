@@ -32,28 +32,32 @@ const FinanceSchema = (() => {
     Records: ["Document", "Review", "Reminder", "Journal"],
   };
   const common = "start access eligible lien classification repatriation nominee";
-  const security = common + " identifier domicile thesis benchmark";
+  const security =
+    common + " identifier domicile isin quantity costBasis schemeCode thesis benchmark";
   const fields = {
     Employment: "start amount basic allowance notice service contract ruleFactor approval evidence",
-    Account: common + " institution accountType alias aggregate",
+    Account: common + " institution accountType alias aggregate retain",
     Dependency: "account dependency relationship verified",
-    Snapshot: "account amount",
-    Entry: "account flow amount to received fee fx external category link",
-    Budget: "flow amount frequency category domain",
-    Recurring: "flow account amount frequency due category",
+    Snapshot: "account amount unitPrice available interestCredit override",
+    Entry:
+      "account flow amount to received fee fx external category subcategory merchant method recurring investment quantity disposedCost link",
+    Budget: "flow amount frequency category domain essential",
+    Recurring: "flow account amount frequency due category subcategory merchant method",
     Reconciliation: "account start opening closing",
     FX: "rate override",
     Remittance: "account to amount received fee fx spread reference",
     Card: "institution alias limit cycle due fee dependency rewards secured eligibility",
     Statement: "account due amount minimum paid fee rewards",
     Loan: "principal rate months extra due",
-    FD: common + " principal rate compounds periods elapsed maturity tax renewal dependency",
+    FD:
+      common +
+      " principal rate compounds periods elapsed maturity maturityValue settlement tax renewal dependency",
     PPF: common + " openingFY maturity contribution dependency",
     EPF: common + " employer exit trust service eps contribution kyc",
     Equity: security,
     Fund: security + " sip mandate",
     International: security + " broker withholding estate portability",
-    Gold: common + " weight purity price charges invoice",
+    Gold: common + " weight purity karat costBasis price charges invoice",
     Property: common + " title purpose",
     "Other asset": common + " assetType",
     Trade: "account action quantity price fee tax amount lot external",
@@ -80,7 +84,22 @@ const FinanceSchema = (() => {
     Journal: "reference",
   };
   const choices = {
-    flow: ["Income", "Expense", "Transfer", "Card repayment"],
+    flow: [
+      "Income",
+      "Expense",
+      "Transfer",
+      "Card repayment",
+      "Refund",
+      "Reimbursement",
+      "Investment purchase",
+      "Investment redemption",
+      "Lending",
+      "Borrowing",
+      "Currency conversion",
+    ],
+    retain: ["No", "Yes"],
+    essential: ["Yes", "No"],
+    settlement: ["Active", "Awaiting confirmation", "Renewed", "Redeemed"],
     frequency: ["Monthly", "Quarterly", "Annual", "Once"],
     domain: ["Personal", "Technical", "UPSC"],
     access: ["Unknown", "Liquid", "Restricted"],
@@ -100,11 +119,13 @@ const FinanceSchema = (() => {
     sleeve: ["Equity", "Fixed income", "Gold", "Cash", "Other"],
   };
   const numbers =
-    "amount basic allowance service ruleFactor received fee fx opening closing rate spread limit rewards minimum paid principal months extra compounds periods elapsed tax contribution sip weight purity price charges quantity horizon equity fixed gold stocks drift percentage target stretch salary pause floor annual withdrawal inflation years cost oneOff buffer interest term drawdown premium coverage tds refund".split(
+    "disposedCost unitPrice costBasis maturityValue karat available interestCredit amount basic allowance service ruleFactor received fee fx opening closing rate spread limit rewards minimum paid principal months extra compounds periods elapsed tax contribution sip weight purity price charges quantity horizon equity fixed gold stocks drift percentage target stretch salary pause floor annual withdrawal inflation years cost oneOff buffer interest term drawdown premium coverage tds refund".split(
       " ",
     );
   const dates = "date start due exit expiry maturity verified effective checked".split(" ");
   const refs = {
+    investment: ["Equity", "Fund", "International"],
+    recurring: ["Recurring"],
     account: Money.assets,
     to: ["Account", "Card"],
     dependency: Money.assets,
@@ -137,6 +158,12 @@ const FinanceSchema = (() => {
             : ["Reported", "Proposed", "Verified", "Pending", "Deferred", "Complete"];
   const labels = {
     amount: "Amount",
+    retain: "Include closed balance",
+    schemeCode: "Public MF scheme code only",
+    available: "Available card credit",
+    costBasis: "Invested cost",
+    quantity: "Units",
+    essential: "Essential for reserve",
     rate: "Rate",
     openingFY: "Opening FY",
     fx: "Locked INR per AED",
@@ -210,6 +237,8 @@ const FinanceSchema = (() => {
             Money.requireValue(n >= 0n, "Negative " + key);
           if (["months", "term", "periods", "elapsed", "pause", "years", "compounds"].includes(key))
             Money.requireValue(/^\d{1,5}$/.test(v), "Use a whole number.");
+        } else if (refs[key] && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)) {
+          /* referenced row is checked during preflight */
         } else if (dates.includes(key)) Money.requireValue(Money.validDate(v), "Use ISO dates.");
         else
           Money.requireValue(

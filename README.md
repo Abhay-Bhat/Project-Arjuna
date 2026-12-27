@@ -1,6 +1,6 @@
 # Project Arjuna
 
-Home, Technical Plan, UPSC and Financials are static HTML entry points compatible with GitHub Pages under /Project-Arjuna/. Technical Plan contains DevOps SkillForge 2027. UPSC Mission 2028 includes a backward planner and shares Technical capacity on Home. [Finance](docs/FINANCE.md) adds an encrypted local vault, planning and reports to Personal Mission Control. See [Mission setup and use](docs/MISSION.md). No APK, private API server or frontend build is needed.
+Home, Technical Plan, UPSC and Financials are static HTML entry points compatible with GitHub Pages under /Project-Arjuna/. Technical Plan contains DevOps SkillForge 2027. UPSC Mission 2028 includes a backward planner and shares Technical capacity on Home. [Finance](docs/FINANCE.md) adds encrypted vaults, a daily wallet, planning and reports to Personal Mission Control. See [Mission setup and use](docs/MISSION.md). No APK, private API server or frontend build is needed.
 
 ## Start locally
 
@@ -10,7 +10,7 @@ With blank config.js, IndexedDB stores edits on this device. This is an unauthen
 
 ## Enable sign-in and shared data
 
-The deployed study workspace is already configured. Select Sign in → Create account on Home or either study page. Use the email on your Supabase team with the [default mail service](https://supabase.com/docs/guides/auth/auth-smtp). Open the confirmation link in the same browser. If you already registered, use Sign in. The Supabase dashboard account and app account are separate. Finance stays on this device and retains its existing local profile.
+The deployed study workspace is already configured. Select Sign in → Create account on Home or either study page. Use the email on your Supabase team with the [default mail service](https://supabase.com/docs/guides/auth/auth-smtp). Open the confirmation link in the same browser. If you already registered, use Sign in. The Supabase dashboard account and app account are separate. Finance keeps local profiles separate. [Synced Finance](docs/WALLET.md) requires private provisioning.
 
 For a new installation only
 

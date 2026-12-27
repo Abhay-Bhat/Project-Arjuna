@@ -23,7 +23,7 @@ const keyFields = [
 ];
 const clean = (row) => Object.fromEntries(keyFields.map((k) => [k, row[k]]));
 // Existing local study data stays available until this browser opts into cloud sign-in.
-// Finance keeps its original local identity and never loads the cloud SDK.
+// Finance loads a separate verified session only on explicit cloud unlock.
 const studyCloud = document.body.dataset.page !== "financials" &&
   Boolean(cloudConfig.url && cloudConfig.publishableKey);
 const authKey = "arjuna-skillforge-auth";
@@ -246,18 +246,7 @@ async function connectStore() {
     await refresh();
     return;
   }
-  await new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js";
-    script.integrity = "sha384-8XssUxtqPx0hPSfYMU/HY5Heb2jR2yhWxwJGP67o6UoJUfeQNiEVxgQ63sSq6w/k";
-    script.crossOrigin = "anonymous";
-    script.onload = resolve;
-    script.onerror = () => reject(Error("Unable to load authentication. Check your connection."));
-    document.head.append(script);
-  });
-  client = window.supabase.createClient(cloudConfig.url, cloudConfig.publishableKey, {
-    auth: { storageKey: authKey, flowType: "pkce" },
-  });
+  client = await createCloudClient();
   client.auth.onAuthStateChange((event, session) => {
     setTimeout(() => {
       accountChanged(session?.user || null);
@@ -324,3 +313,18 @@ const capacityStore = (() => {
   }
   return { read, save };
 })();
+
+async function createCloudClient() {
+  if (!window.supabase) await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js";
+    script.integrity = "sha384-8XssUxtqPx0hPSfYMU/HY5Heb2jR2yhWxwJGP67o6UoJUfeQNiEVxgQ63sSq6w/k";
+    script.crossOrigin = "anonymous";
+    script.onload = resolve;
+    script.onerror = () => reject(Error("Unable to load authentication. Check your connection."));
+    document.head.append(script);
+  });
+  return window.supabase.createClient(cloudConfig.url, cloudConfig.publishableKey, {
+    auth: { storageKey: authKey, flowType: "pkce" },
+  });
+}

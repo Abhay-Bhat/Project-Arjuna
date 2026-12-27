@@ -2,7 +2,7 @@
   "name": "project-arjuna",
   "private": true,
   "scripts": {
-    "test": "node tests/policy.cjs && node tests/seed.cjs && node tests/database.cjs && node tests/certifications.cjs && node tests/mission.cjs && node tests/mission-web.cjs && node tests/web.cjs && node tests/vault.cjs && node tests/finance.cjs && node tests/finance-web.cjs && node tests/cloud.cjs"
+    "test": "node tests/policy.cjs && node tests/seed.cjs && node tests/database.cjs && node tests/certifications.cjs && node tests/mission.cjs && node tests/mission-web.cjs && node tests/web.cjs && node tests/vault.cjs && node tests/finance.cjs && node tests/finance-web.cjs && node tests/wallet.cjs && node tests/wallet-web.cjs && node tests/cloud.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",

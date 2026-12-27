@@ -116,7 +116,11 @@ const FinanceFiles = (() => {
               (i + 1) +
               '">' +
               row
-                .map((v) => '<c t="inlineStr"><is><t>' + quote(Money.safeCell(v)) + "</t></is></c>")
+                .map((v) =>
+                  Number.isFinite(v)
+                    ? `<c><v>${v}</v></c>`
+                    : '<c t="inlineStr"><is><t>' + quote(Money.safeCell(v)) + "</t></is></c>",
+                )
                 .join("") +
               "</row>",
           )
