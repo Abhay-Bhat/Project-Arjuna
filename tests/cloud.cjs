@@ -83,6 +83,14 @@ window.supabase = {createClient(url,key,opts){
     await p.click("#account");
     await Promise.all([p.waitForEvent("load"), p.click("#logout")]);
     await p.waitForFunction(() => state.mode === "This device only");
+    await p.goto(root + "financials.html");
+    await p.click('[data-fin="signin"]');
+    await p.fill("#auth [name=email]", "test@example.invalid");
+    await p.fill("#auth [name=password]", crypto.randomUUID());
+    await p.click("#auth button");
+    await p.waitForURL(root + "financials.html");
+    await p.waitForSelector('[data-fin="cloud"]');
+    assert.equal(await p.locator('[data-fin="create"]').isVisible(), false);
     console.log(
       "Local mode, simulated cloud login, owner filters, subscriptions, Finance isolation and logout passed",
     );

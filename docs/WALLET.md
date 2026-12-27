@@ -2,9 +2,9 @@
 
 ## First use
 
-1. Sign in on Home with the provisioned and verified app account. Open Financials and select **Open synced Finance**.
+1. Open Financials and choose **Sign in to Finance** if needed. Sign in with the provisioned and verified app account. Choose **Open synced Finance**. A separate local profile will not display your imported records.
 2. Select the recovery key from separate offline storage on first use. Choose a unique Finance password of at least 12 characters. Later devices need both the account session and Finance password. The recovery key can reset that password. Losing both secrets makes recovery impossible.
-3. Reveal values and check opening dates and balances. Use the portfolio editor for corrections and dated valuations. The synced vault becomes the working copy. Existing device-only profiles stay separate and never auto-merge.
+3. Unlocking synced Finance displays **Accounts & investments** with values visible. Check opening dates and balances. Select **Mask** for privacy or **Lock vault** to end the session. Use the portfolio editor for corrections and dated valuations. The synced vault becomes the working copy. Existing device-only profiles stay separate and never auto-merge.
 4. Use **Daily wallet** to post income, expenses and transfers. Choose the paying account and date. Confirm recurring occurrences after checking the amount. Record both sides of investment trades using the holding link. Lending and borrowing entries affect cash. Maintain outstanding loan or receivable balances separately.
 5. Review categories and trends, then close reconciled months. Reopen before correcting transactions. Review budget essentials before using reserve suggestions. A suggested allocation needs confirmation.
 6. Excel exports contain readable active records. Protect the exported file. They exclude prior versions and attachments. Deleting a record removes it from current totals. Historical copies and backups may still contain it.

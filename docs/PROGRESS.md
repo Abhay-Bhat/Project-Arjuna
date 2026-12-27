@@ -59,3 +59,7 @@ The public browser config contains only the project endpoint and publishable key
 ## Daily wallet and private portfolio
 
 Added finance-cloud.sql and finance-cloud.js for owner-bound encrypted saves and conflict handling. Extended the Finance model, editor, charts, quotes and numeric Excel export. Added synthetic PostgreSQL and browser tests to CI. Local isolated import checks passed for first installation, unconfirmed-account rejection and duplicate prevention. Live database backup, restore rehearsal, provisioning and authenticated cross-device validation remain separate operational steps. See [wallet operations](WALLET.md).
+
+## Imported portfolio visibility
+
+Financials now separates local profiles from the synced portfolio. Sign-in initiated from Financials returns to Financials. Authenticated vault unlock opens editable holdings directly and the mask control remains available. The verified account and vault secret are both still required. Browser tests check the sign-in return path, immediate visibility and reopening after an encrypted save. No data migration is required for this UI change.

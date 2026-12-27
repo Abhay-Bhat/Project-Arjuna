@@ -132,7 +132,7 @@ async function fixture() {
     await p.fill("[name=again]", pass);
     await submit();
     await p.waitForSelector("aside");
-    await click("mask");
+    await p.locator("#fbody").getByText("Test wallet", {exact:true}).first().waitFor();
     for (const k of ["Assets", "Plan", "Wallet", "Summary"]) {
       await go(k);
       assert.equal(await p.getByText("Check inputs").count(), 0);
@@ -155,7 +155,7 @@ async function fixture() {
     await p.fill("[name=secret]", pass);
     await submit();
     await p.waitForSelector("aside");
-    await click("mask");
+    await p.locator("#fbody").getByText("Test wallet", {exact:true}).first().waitFor();
     await go("Wallet");
     await p.getByText("Fixture test purchase", { exact: false }).first().waitFor();
     assert.deepEqual(errors, []);
