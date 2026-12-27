@@ -63,3 +63,9 @@ Added finance-cloud.sql and finance-cloud.js for owner-bound encrypted saves and
 ## Imported portfolio visibility
 
 Financials now separates local profiles from the synced portfolio. Sign-in initiated from Financials returns to Financials. Authenticated vault unlock opens editable holdings directly and the mask control remains available. The verified account and vault secret are both still required. Browser tests check the sign-in return path, immediate visibility and reopening after an encrypted save. No data migration is required for this UI change.
+
+## Finance navigation and browser pairing
+
+Added consistent category pictograms, donut breakdowns, largest holdings, cash flow bars and responsive navigation. The hosted page uses a single synced wallet with verified dashboard identity and optional one-time browser pairing. Added tests for unchanged synthetic ciphertext, account mismatch after pairing, mask, mobile width, remote changes and local key removal. No production data, ownership, encryption wrappers or SQL changed. Quote changes now require explicit refresh. Cross-device checks use a simulated backend.
+
+Exercise: simulate a stale tab returning online before an edit and check the resulting revision. Interview question: why does non-exportable key storage still require server authorization and protection against script injection?

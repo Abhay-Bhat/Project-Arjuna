@@ -31,7 +31,11 @@ async function fixture() {
       { ...row, id: "balance", kind: "Snapshot", account: "bank", amount: "100" },
     ],
   };
+  const password = crypto.randomUUID(),
+    salt = V.b64(V.bytes(16));
+  const login = await V.seal(await V.derive(password, salt), secret, aad + ":login");
   return {
+    legacy: { password, salt, login },
     email,
     recovery,
     hash,
@@ -43,7 +47,7 @@ async function fixture() {
   };
 }
 (async () => {
-  const { email, recovery, hash, envelope } = await fixture();
+  const { email, recovery, hash, envelope, legacy } = await fixture();
   const b = await chromium.launch({
     headless: true,
     ...(process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}),
@@ -122,17 +126,22 @@ async function fixture() {
     );
     await p.evaluate(() => (window.wrong = false));
     await click("cloud");
-    const pass = crypto.randomUUID();
+    assert.equal(await p.locator("[name=secret]").count(), 0);
     await p.setInputFiles('dialog [name="rescue"]', {
       name: "test.key",
       mimeType: "text/plain",
       buffer: Buffer.from(recovery),
     });
-    await p.fill("[name=secret]", pass);
-    await p.fill("[name=again]", pass);
+    await p.check("[name=trust]");
     await submit();
     await p.waitForSelector("aside");
-    await p.locator("#fbody").getByText("Test wallet", {exact:true}).first().waitFor();
+    await p.locator("#fbody").getByText("Test wallet", { exact: true }).first().waitFor();
+    assert.equal(await p.evaluate(() => row.revision), 1);
+    await p.waitForSelector(".money-donut");
+    await p.waitForSelector(".money-rank button");
+    await click("mask");
+    assert.equal(await p.locator("main").getByText("Test wallet").count(), 0);
+    await click("mask");
     for (const k of ["Assets", "Plan", "Wallet", "Summary"]) {
       await go(k);
       assert.equal(await p.getByText("Check inputs").count(), 0);
@@ -151,16 +160,59 @@ async function fixture() {
     assert(!(await p.evaluate(() => JSON.stringify(row).includes("Fixture test purchase"))));
     await go("Assets");
     await click("lock");
+    await p.evaluate(() => (window.wrong = true));
     await click("cloud");
-    await p.fill("[name=secret]", pass);
-    await submit();
+    await p.waitForFunction(() =>
+      document.querySelector("output").textContent.includes("No private vault"),
+    );
+    assert.equal(await p.locator("aside").count(), 0);
+    await p.evaluate(() => (window.wrong = false));
+    await click("cloud");
+    assert.equal(await p.locator("[name=secret]").count(), 0);
     await p.waitForSelector("aside");
-    await p.locator("#fbody").getByText("Test wallet", {exact:true}).first().waitFor();
+    await p.locator("#fbody").getByText("Test wallet", { exact: true }).first().waitFor();
     await go("Wallet");
     await p.getByText("Fixture test purchase", { exact: false }).first().waitFor();
+    await p.waitForSelector(".walletlegend svg");
+    // Simulate another authenticated browser publishing the next encrypted revision.
+    await p.evaluate(async (rescue) => {
+      const who = { id: row.owner, hash: row.email_digest };
+      const { k, doc } = await PrivateSync.unlock(
+        who,
+        { current: row.envelope, version: row.revision },
+        null,
+        rescue,
+      );
+      doc.rows.find((r) => r.kind === "Entry").label = "Remote update";
+      row.revision++;
+      row.envelope.box = await FinanceVault.seal(k.key, doc, k.tag + ":" + row.revision);
+      window.dispatchEvent(new Event("online"));
+    }, recovery);
+    await p.getByText("Remote update", { exact: false }).first().waitFor();
+    await go("Settings");
+    await click("forget");
+    await click("cloud");
+    await p.waitForSelector("dialog [name=rescue]");
+    await p.keyboard.press("Escape");
+    await p.evaluate(({ salt, login }) => Object.assign(row.envelope, { salt, login }), {
+      salt: legacy.salt,
+      login: legacy.login,
+    });
+    const before = await p.evaluate(() => JSON.stringify(row));
+    await click("cloud");
+    await p.fill("[name=secret]", legacy.password);
+    await p.check("[name=trust]");
+    await submit();
+    await p.waitForSelector(".money-donut");
+    await click("lock");
+    await click("cloud");
+    await p.waitForSelector(".money-donut");
+    assert.equal(await p.evaluate(() => JSON.stringify(row)), before);
+    await p.setViewportSize({ width: 390, height: 844 });
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log(
-      "Account rejection, recovery, encrypted edits, wallet, recurring payments and re-open passed",
+      "Verified owner, trusted browser, mask, charts, encrypted edits, remote refresh and forget passed",
     );
   } finally {
     await b.close();
