@@ -365,6 +365,45 @@ dialog:has(.fform) .flex {
   grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   gap: var(--space);
 }
+
+.fund-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.finance .fund-strip button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+  text-align: left;
+  white-space: normal;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.fund-strip .money-mark {
+  grid-row: span 3;
+}
+.fund-strip strong {
+  font-size: 17px;
+}
+.fund-strip small {
+  font-weight: 450;
+}
+dialog .fpanel .fscroll {
+  overflow: auto;
+  max-width: 100%;
+}
+dialog .fpanel table {
+  font-size: 13px;
+  width: 100%;
+  text-align: left;
+}
+dialog .fpanel td,
+dialog .fpanel th {
+  padding: 8px;
+}
+
 .walletcal,
 .walletbars {
   display: grid;

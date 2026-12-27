@@ -104,37 +104,89 @@ const Money = (() => {
       requireValue(r.flow !== "Card repayment" || b.kind === "Card", "Choose a destination card.");
       result.push({ account: b.id, currency: b.currency, amount: received });
     }
+    if (r.counterpart) {
+      const counterpart = accounts.get(r.counterpart),
+        loan = r.flow === "Borrowing";
+      requireValue(
+        (loan || r.flow === "Lending") &&
+          counterpart?.kind === (loan ? "Loan" : "Other asset") &&
+          counterpart.currency === a.currency,
+        "Link borrowing to a loan or lending to a receivable in the account currency.",
+      );
+      result.push({
+        account: counterpart.id,
+        currency: a.currency,
+        amount: loan ? -amount : amount,
+      });
+    }
     if (fee) result.push({ account: a.id, currency: a.currency, amount: -fee });
     return result;
+  }
+  // All summaries and category drill-downs consume the same signed cash-flow legs.
+  function cashLegs(r, base) {
+    if (r.kind !== "Entry" || r.status !== "Posted") return [];
+    const fx = decimal(r.fx),
+      legs = [];
+    const leg = (category, type, value) =>
+      legs.push({ id: r.id, category, type, value: convert(value, r.currency, base, fx) });
+    if (["Income", "Expense", "Refund", "Reimbursement"].includes(r.flow)) {
+      const refund = ["Refund", "Reimbursement"].includes(r.flow);
+      leg(
+        r.category?.trim() || "Uncategorised",
+        r.flow === "Income" ? "Income" : "Expense",
+        decimal(r.amount) * (refund ? -1n : 1n),
+      );
+    }
+    if (decimal(r.fee)) leg("Fees", "Expense", decimal(r.fee));
+    return legs;
   }
   function savings(rows, base, start, end) {
     let income = 0n,
       expense = 0n,
       missing = 0,
       count = 0;
+    const categories = new Map();
     for (const r of active(rows)) {
       if (r.kind !== "Entry" || r.status !== "Posted" || r.date < start || r.date > end) continue;
       count++;
-      const value = convert(decimal(r.amount), r.currency, base, decimal(r.fx)),
-        fee = convert(decimal(r.fee) || 0n, r.currency, base, decimal(r.fx));
-      if (
-        (["Income", "Expense", "Refund", "Reimbursement"].includes(r.flow) && value === null) ||
-        (decimal(r.fee) && fee === null)
-      ) {
+      const legs = cashLegs(r, base);
+      if (legs.some((x) => x.value === null)) {
         missing++;
         continue;
       }
-      if (r.flow === "Income") income += value;
-      if (r.flow === "Expense") expense += value;
-      if (["Refund", "Reimbursement"].includes(r.flow)) expense -= value;
-      expense += fee || 0n;
+      for (const { category, type, value } of legs) {
+        if (type === "Income") income += value;
+        else {
+          expense += value;
+          categories.set(category, (categories.get(category) ?? 0n) + value);
+        }
+      }
     }
     return {
       income: count ? income : null,
       expense: count ? expense : null,
       saved: !count || missing ? null : income - expense,
       missing,
+      categories,
     };
+  }
+  function duplicateGroups(rows) {
+    const groups = new Map();
+    for (const r of active(rows)) {
+      if (r.kind !== "Entry" || r.status !== "Posted") continue;
+      const key = fingerprint({ ...r, external: null });
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
+    }
+    return [...groups.values()].filter((g) => g.length > 1);
+  }
+  function afterStatement(post, snap) {
+    if (!snap) return false;
+    if (post.date !== snap.date) return post.date > snap.date;
+    const cutoff = snap.balanceAt || snap.created;
+    return Boolean(
+      post.created && cutoff && Date.parse(post.postedAt || post.created) > Date.parse(cutoff),
+    );
   }
   function reconcile(rows, r) {
     if (!known(r.opening) || !known(r.closing)) return null;
@@ -146,7 +198,11 @@ const Money = (() => {
         .filter((x) => x.account === r.account)
         .map((x) => x.amount),
     );
-    return decimal(r.opening) + delta - decimal(r.closing);
+    return (
+      decimal(r.opening) +
+      (["Loan", "Card"].includes(map.get(r.account)?.kind) ? -delta : delta) -
+      decimal(r.closing)
+    );
   }
   const assets = [
     "Account",
@@ -172,7 +228,10 @@ const Money = (() => {
           r.status === "Posted" &&
           r.investment === asset.id &&
           r.date <= date &&
-          (!cutoff || r.date !== date || !r.created || Date.parse(r.created) <= Date.parse(cutoff)),
+          (!cutoff ||
+            r.date !== date ||
+            !r.created ||
+            Date.parse(r.postedAt || r.created) <= Date.parse(cutoff)),
       )
       .sort(
         (a, b) => a.date.localeCompare(b.date) || (a.created || "").localeCompare(b.created || ""),
@@ -211,8 +270,24 @@ const Money = (() => {
       post = data
         .filter((x) => x.kind === "Entry" && x.status === "Posted" && x.date <= date)
         .flatMap((r) =>
-          postings(r, ledger).map((p) => ({ ...p, date: r.date, created: r.created })),
+          postings(r, ledger).map((p) => ({
+            ...p,
+            date: r.date,
+            created: r.postedAt || r.created,
+          })),
         );
+    const byAccount = new Map(),
+      snapshots = new Map(),
+      trades = new Map();
+    const index = (map, key, r) => {
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
+    };
+    for (const p of post) index(byAccount, p.account, p);
+    for (const r of data) {
+      if (r.kind === "Snapshot") index(snapshots, r.account, r);
+      if (r.kind === "Entry" && r.investment) index(trades, r.investment, r);
+    }
     const items = data
       .filter(
         (a) =>
@@ -222,34 +297,22 @@ const Money = (() => {
           (!a.start || a.start <= date),
       )
       .map((a) => {
-        const snap = latest(
-          data.filter((r) => r.kind === "Snapshot" && r.account === a.id),
-          date,
-        );
+        const snap = latest(snapshots.get(a.id) || [], date);
         const liability = ["Loan", "Card"].includes(a.kind);
         let native =
           a.kind === "Card" && known(snap?.available) && known(a.limit)
             ? decimal(a.limit) - decimal(snap.available)
             : decimal(snap?.amount);
-        if (native !== null && ["Card", "Account"].includes(a.kind)) {
+        if (native !== null && ["Card", "Account", "Loan", "Other asset"].includes(a.kind)) {
           const delta = sum(
-            post
-              .filter(
-                (p) =>
-                  p.account === a.id &&
-                  (p.date > snap.date ||
-                    (p.date === snap.date &&
-                      p.created &&
-                      (snap.balanceAt || snap.created) &&
-                      Date.parse(p.created) > Date.parse(snap.balanceAt || snap.created))),
-              )
-              .map((p) => p.amount),
+            (byAccount.get(a.id) || []).filter((p) => afterStatement(p, snap)).map((p) => p.amount),
           );
           native += liability ? -delta : delta;
         }
-        const { units, cost } = holdingAt(data, a, date);
+        const events = trades.get(a.id) || [];
+        const { units, cost } = holdingAt(events, a, date);
         if (known(units) && known(native) && snap) {
-          const oldUnits = holdingAt(data, a, snap.date, snap.balanceAt || snap.created).units;
+          const oldUnits = holdingAt(events, a, snap.date, snap.balanceAt || snap.created).units;
           if (known(snap.unitPrice)) native = mul(units, decimal(snap.unitPrice));
           else if (units !== oldUnits) native = oldUnits ? div(native * units, oldUnits) : null;
         }
@@ -336,7 +399,7 @@ const Money = (() => {
     for (const r of live) {
       requireValue(r.id && r.label?.trim() && validDate(r.date), "Supply a label and valid date.");
       requireValue(["AED", "INR"].includes(r.currency), "Unsupported currency.");
-      for (const key of ["account", "to", "goal", "lot", "policy", "dependency"])
+      for (const key of ["account", "to", "goal", "lot", "policy", "dependency", "counterpart"])
         if (r[key]) requireValue(map.has(r[key]), "A record depends on a missing or deleted item.");
       const a = map.get(r.account);
       if (r.kind === "Entry") {
@@ -443,6 +506,9 @@ const Money = (() => {
     internal,
     holdingAt,
     savings,
+    cashLegs,
+    duplicateGroups,
+    afterStatement,
     reconcile,
     assets,
     worth,

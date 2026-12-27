@@ -242,6 +242,39 @@ async function fixture() {
     await p.getByText("Approve change").click();
     await p.getByText("Fixture test purchase", { exact: false }).first().waitFor();
     assert(!(await p.evaluate(() => JSON.stringify(row).includes("Fixture test purchase"))));
+    assert.equal(await p.locator('[data-fin="quick"][data-key="Entry"]').count(), 1);
+    const balances = p.locator(".fund-strip");
+    await balances.getByText("AED 95.50").waitFor();
+    await p
+      .locator("tr")
+      .filter({ hasText: "Fixture test purchase" })
+      .locator("[data-fin=edit]")
+      .click();
+    await p.check("[name=applyFuture]");
+    await p.fill("dialog [name=amount]", "6.50");
+    await submit();
+    assert((await p.locator("dialog").innerText()).includes("AED 93.50"));
+    await p.getByText("Approve change").click();
+    await balances.getByText("AED 93.50").waitFor();
+    await go("Plan");
+    assert(
+      (await p.locator(".ftile").filter({ hasText: "Eligible cash" }).innerText()).includes(
+        "93.50",
+      ),
+    );
+    await go("Assets");
+    assert.equal(await p.locator("[data-fin=value][data-key=bank]").innerText(), "AED 93.50");
+    await go("Wallet");
+    await click("quick");
+    await p.selectOption("[name=flow]", "Expense");
+    await p.fill("[name=label]", "Fixture test purchase");
+    await p.fill("[name=amount]", "6.50");
+    await submit();
+    await p.waitForSelector("[name=distinct]");
+    await submit();
+    assert(await p.locator("[name=distinct]").isVisible());
+    await p.keyboard.press("Escape");
+    await balances.getByText("AED 93.50").waitFor();
     await go("Assets");
     await click("lock");
     await p.evaluate(() => (window.wrong = true));
@@ -267,6 +300,8 @@ async function fixture() {
         null,
         rescue,
       );
+      if (Number(doc.rows.find((r) => r.kind === "Recurring").amount) !== 6.5)
+        throw Error("Schedule failed");
       doc.rows.find((r) => r.kind === "Entry").label = "Remote update";
       row.revision++;
       row.envelope.box = await FinanceVault.seal(k.key, doc, k.tag + ":" + row.revision);
