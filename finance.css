@@ -609,3 +609,68 @@ dialog:has(.fform) .flex {
     padding: 4px;
   }
 }
+
+.finance-tasks {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #dc962a;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.finance-tasks summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.finance-tasks ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.finance-tasks li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.finance-tasks li button {
+  flex: none;
+}
+.finance-tasks p {
+  margin: 3px 0;
+}
+.balance-editor {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--soft);
+}
+.balance-editor legend {
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .finance-tasks li {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+
+.fform .balance-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+}
+.fform .balance-confirm input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.balance-confirm strong {
+  display: block;
+  margin-top: 4px;
+}

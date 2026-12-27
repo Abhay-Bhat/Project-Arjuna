@@ -25,6 +25,39 @@ assert.equal(M.savings(rows, currency, date, asof).saved, -D(5));
 rows.push(entry("z", "b", "Refund", "3"));
 assert.equal(M.worth(rows, currency, asof).net, D(88));
 assert.equal(M.savings(rows, currency, date, asof).saved, -D(2));
+// A replacement balance already includes the earlier posting that day.
+const morning = asof + "T08:00:00Z",
+  midday = asof + "T12:00:00Z",
+  evening = asof + "T18:00:00Z";
+const bank = make("cash", "Account", { access: "Liquid", eligible: "Confirmed", lien: "No" });
+const correction = make("correction", "Snapshot", {
+  account: "cash",
+  date: asof,
+  amount: "120",
+  created: morning,
+  balanceAt: midday,
+});
+const posted = { ...entry("first", "cash", "Expense", "10"), created: asof + "T10:00:00Z" };
+const after = { ...entry("second", "cash", "Expense", "3"), created: evening };
+const position = M.worth([bank, correction, posted, after], currency, asof);
+assert.equal(position.net, D(117));
+assert.equal(position.gross, position.net);
+assert.equal(position.free, position.net);
+const stock = make("share", "Equity", { quantity: "10", costBasis: "90" });
+const purchase = {
+  ...entry("buy", "cash", "Investment purchase", "20"),
+  investment: "share",
+  quantity: "2",
+  created: evening,
+};
+const valuation = { ...correction, account: "share", amount: "100" };
+assert.equal(M.worth([stock, valuation, purchase, bank], currency, asof).items[0].native, D(120));
+const pension = make("pension", "EPF", { contribution: "100", access: "Restricted" });
+assert.equal(M.worth([pension], currency, asof).net, null);
+assert.equal(
+  M.worth([pension, { ...valuation, account: "pension", amount: "0" }], currency, asof).net,
+  0n,
+);
 const base = { rows, audit: [] };
 const local = structuredClone(base),
   remote = structuredClone(base);

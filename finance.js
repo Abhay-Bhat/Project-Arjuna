@@ -228,6 +228,7 @@ const Finance = (() => {
   }
   function revise(row, old) {
     const clean = S.normalize(row);
+    if (old?.balanceAt && row.kind === "Snapshot") clean.balanceAt = old.balanceAt;
     const now = stamp();
     return {
       ...clean,
@@ -329,38 +330,75 @@ const Finance = (() => {
     const badge = q("#wallet-sync");
     if (badge && key?.who) badge.textContent = syncLabel(online);
   }
-  async function syncRead() {
-    if (!key?.who || busy || dialog.open || refreshing || document.hidden) return;
+  async function syncRead(manual = false) {
+    if (!key?.who) return;
+    if (busy || dialog.open || refreshing || document.hidden) {
+      if (manual)
+        notify(refreshing ? "Already checking for updates." : "Finish your edit before syncing.");
+      return;
+    }
     const token = epoch,
       k = key,
       version = prior.version;
     refreshing = true;
+    const control = q('[data-fin="syncNow"]');
+    if (control && manual) {
+      control.disabled = true;
+      control.textContent = "Checking…";
+    }
+    const canApply = () =>
+      token === epoch && key === k && !busy && !dialog.open && version === prior.version;
     try {
       const remote = await PrivateSync.read(k.who);
-      if (token === epoch) connectionStatus(true);
-      if (
-        token !== epoch ||
-        busy ||
-        dialog.open ||
-        version !== prior.version ||
-        remote.version <= version
-      )
+      if (!canApply()) {
+        if (manual && token === epoch) notify("View changed. Sync again after editing.");
         return;
-      if (remote.current.login?.body !== prior.current.login?.body) {
+      }
+      check(remote.version >= version, "Server revision is older. No changes applied.");
+      if (
+        remote.current.login?.body !== prior.current.login?.body ||
+        remote.current.tag !== prior.current.tag
+      ) {
         lock();
+        notify("Credentials changed. Reveal the wallet again.");
+        return;
+      }
+      if (remote.version === version && !manual) {
+        connectionStatus(true);
         return;
       }
       const fresh = await PrivateSync.decode(k, remote);
-      if (token !== epoch || busy || dialog.open || version !== prior.version) return;
+      if (!canApply()) {
+        if (manual && token === epoch) notify("View changed. Sync again after editing.");
+        return;
+      }
       preflight(fresh.rows);
       doc = fresh;
       prior = remote;
       render();
+      if (manual)
+        notify(
+          (remote.version === version ? "Already up to date" : "Latest changes loaded") +
+            " · v" +
+            remote.version +
+            " · totals as of " +
+            asof,
+        );
     } catch (err) {
-      if (token === epoch) connectionStatus(false);
+      if (token === epoch) {
+        connectionStatus(false);
+        if (manual)
+          throw Error(
+            "Sync failed. Your current view was kept. Check your connection and sign-in, then retry.",
+          );
+      }
       throw err;
     } finally {
       refreshing = false;
+      if (control?.isConnected && manual) {
+        control.disabled = false;
+        control.textContent = "Sync now";
+      }
     }
   }
   async function cloudSave(next, token, base = doc, ref = prior) {
@@ -688,7 +726,7 @@ const Finance = (() => {
     );
   }
   function field(k, name, v) {
-    const label = S.title(k, name),
+    const label = name === "contribution" ? "Contribution (deposits only)" : S.title(k, name),
       x = v[name] ?? "";
     if (k === "Entry" && ["category", "subcategory", "method"].includes(name))
       return suggest(
@@ -1551,12 +1589,15 @@ const Finance = (() => {
             "Grouped by currency. Balances include posted activity after each snapshot. Deposits awaiting renewal use principal only. Select a value to update it.",
           ) +
           note(quoteMessage) +
+          actionItems(w) +
           (!masked ? allocation(shown) : "") +
           (shown.length
             ? table(
                 ["Holding", "Units", "Cost", "Current", "Gain / loss", "INR", "AED", "Actions"],
                 shown.map((i) => {
                   const a = i.a,
+                    security = ["Equity", "Fund", "International"].includes(a.kind),
+                    hasCost = security || a.kind === "Gold",
                     qty = i.units,
                     cost = i.cost,
                     gain = known(cost) && known(i.native) ? i.native - cost : null;
@@ -1572,20 +1613,26 @@ const Finance = (() => {
                           (a.lien === "Yes" ? " · pledged" : "") +
                           (a.settlement ? " · " + a.settlement : ""),
                       ),
-                    e(show(known(qty) ? T(qty).replace(/\.?0+$/, "") : null)),
-                    e(amount(cost, a.currency)),
+                    security
+                      ? e(show(known(qty) ? T(qty).replace(/\.?0+$/, "") : null))
+                      : a.kind === "Gold"
+                        ? e(show(a.weight)) + " g"
+                        : "—",
+                    hasCost ? e(amount(cost, a.currency)) : "—",
                     button("value", amount(i.native, a.currency), a.id),
-                    (masked || !known(gain) || gain === 0n
-                      ? ""
-                      : '<span class="money-delta ' +
-                        (gain > 0n ? "up" : "down") +
-                        '">' +
-                        (gain > 0n ? "▲ Gain" : "▼ Loss") +
-                        "</span>") +
-                      e(amount(gain, a.currency)) +
-                      (known(gain) && cost > 0n
-                        ? " · " + e(show(T(M.div(gain * 100n * M.unit, cost), 2))) + "%"
-                        : ""),
+                    !hasCost
+                      ? "—"
+                      : (masked || !known(gain) || gain === 0n
+                          ? ""
+                          : '<span class="money-delta ' +
+                            (gain > 0n ? "up" : "down") +
+                            '">' +
+                            (gain > 0n ? "▲ Gain" : "▼ Loss") +
+                            "</span>") +
+                        e(amount(gain, a.currency)) +
+                        (known(gain) && cost > 0n
+                          ? " · " + e(show(T(M.div(gain * 100n * M.unit, cost), 2))) + "%"
+                          : ""),
                     ...["INR", "AED"].map((c) =>
                       e(amount(M.convert(i.native, a.currency, c, w.rate), c)),
                     ),
@@ -1600,7 +1647,7 @@ const Finance = (() => {
             : note("No matching positions.")),
       ) +
       panel("Record a holding", tools(...M.assets.map((k) => button("add", sectionName(k), k)))) +
-      position()
+      position(false)
     );
   }
   function planning() {
@@ -1614,6 +1661,7 @@ const Finance = (() => {
       .filter((i) => i.free > 0n && !i.stale)
       .sort((a, b) => Number(b.free - a.free))[0];
     return (
+      actionItems(w) +
       panel(
         "Financial planning & goals",
         note(
@@ -1621,7 +1669,7 @@ const Finance = (() => {
         ) +
           tiles(
             tile("12-month reserve", amount(target)),
-            tile("Eligible cash", amount(w.free)),
+            tile("Eligible cash", amount(w.free), liquidityHint(w, true)),
             ...["AED", "INR"].map((c) =>
               tile(
                 "Annual planned savings",
@@ -1728,6 +1776,99 @@ const Finance = (() => {
         : "")
     );
   }
+  function valuationPreview(items, record) {
+    const id = record.kind === "Snapshot" ? record.account : record.id;
+    const i = M.worth(active(items), doc.settings.base, asof, doc.settings.stale).items.find(
+      (x) => x.a.id === id,
+    );
+    if (!i)
+      return note(
+        "Excluded from totals for " +
+          asof +
+          ". Review status, start date and summary-only settings.",
+      );
+    return note(
+      "Value in totals on " +
+        asof +
+        " · " +
+        amount(i.native, i.a.currency) +
+        (i.snap ? " · statement " + i.snap.date : ". Add a dated balance to include it.") +
+        (record.kind === "Snapshot" && i.snap?.id !== record.id
+          ? " This edit is historical or outside the selected date."
+          : ""),
+    );
+  }
+  function balanceFields(k, old) {
+    const i = old && stats().w.items.find((i) => i.a.id === old.id);
+    return (
+      '<fieldset class="balance-editor"><legend>Balance used across Finance</legend>' +
+      note(
+        (i && known(i.native)
+          ? "Current value on " + asof + " · " + amount(i.native, old.currency)
+          : "No current value for " + asof) +
+          ". Leave the new balance blank to keep existing valuations.",
+      ) +
+      (["EPF", "PPF"].includes(k)
+        ? note(
+            "Contributions are deposits, not the closing balance. Use the closing balance shown on your statement, including credited interest.",
+          ) +
+          '<label class="balance-confirm"><input type="checkbox" name="useContribution"><span>Use the contribution as the balance. I confirmed it matches my statement. <strong id="linked-amount"></strong></span></label>'
+        : "") +
+      '<div class="ffields">' +
+      input(
+        "balanceValue",
+        ["Card", "Loan"].includes(k)
+          ? "Outstanding debt (positive)"
+          : "New statement balance / total value",
+        "",
+        "text",
+        'inputmode="decimal" placeholder="Leave unchanged"',
+      ) +
+      input("balanceDate", "Statement date", asof, "date") +
+      "</div>" +
+      note(
+        "Use the instrument currency. Include transactions already posted through this date. A correction on the same date keeps the previous version in history.",
+      ) +
+      "</fieldset>"
+    );
+  }
+  function linkedBalance(record, v) {
+    if (!M.assets.includes(record.kind)) return null;
+    const raw = v.useContribution ? record.contribution : v.balanceValue?.trim();
+    if (v.useContribution) check(known(raw), "Enter the contribution or clear the confirmation.");
+    if (!known(raw)) return null;
+    const value = D(raw);
+    check(record.kind === "Account" || value >= 0n, "Enter a nonnegative statement value.");
+    check(
+      M.validDate(v.balanceDate) && v.balanceDate <= asof && v.balanceDate <= day(),
+      "Use a statement date on or before today and the dashboard date.",
+    );
+    check(!record.start || record.start <= v.balanceDate, "The balance predates the instrument.");
+    check(
+      record.aggregate !== "Yes" && (record.status !== "Closed" || record.retain === "Yes"),
+      "This instrument is excluded. Review its status before adding a balance.",
+    );
+    const old = of("Snapshot").find((r) => r.account === record.id && r.date === v.balanceDate);
+    const balance = revise(
+      {
+        ...old,
+        kind: "Snapshot",
+        account: record.id,
+        label: record.label,
+        date: v.balanceDate,
+        currency: record.currency,
+        status: "Reported",
+        source: "Manual",
+        amount: raw,
+        available: null,
+        unitPrice: null,
+        override: "Yes",
+      },
+      old,
+    );
+    balance.balanceAt = balance.changed;
+    return balance;
+  }
   function edit(k, old, defaults = {}, quick = false) {
     const data = old || defaults;
     check(!masked, "Reveal values to edit records.");
@@ -1739,6 +1880,12 @@ const Finance = (() => {
         : note(
             "Leave unknown figures blank. Do not enter credentials, full card numbers or government IDs.",
           ) +
+            (M.assets.includes(k) ? balanceFields(k, old) : "") +
+            (k === "Snapshot"
+              ? note(
+                  "Use the total statement amount for this date. For a credit card enter available credit or outstanding debt. A manual total replaces the unit rate for this valuation.",
+                )
+              : "") +
             '<div class="ffields">' +
             S.keys(k)
               .map((name) => field(k, name, data))
@@ -1783,15 +1930,50 @@ const Finance = (() => {
             );
         }
         if (k === "Snapshot") {
-          v.override = "Yes";
-          v.unitPrice = "";
-          if (find(v.account)?.kind === "Card" && known(v.available)) {
-            const limit = D(find(v.account).limit);
-            check(known(limit), "Set the card limit first.");
-            v.amount = T(limit - D(v.available));
+          const instrument = find(v.account);
+          if (!quick) {
+            const changed = (field) => D(v[field]) !== D(old?.[field]);
+            const totalChanged = changed("amount"),
+              priceChanged = changed("unitPrice");
+            if (instrument?.kind === "Card" && known(v.available)) {
+              if (totalChanged && !changed("available") && known(v.amount)) v.available = "";
+              else {
+                const limit = D(instrument.limit);
+                check(known(limit), "Set the card limit first.");
+                const debt = limit - D(v.available);
+                check(
+                  !totalChanged || !known(v.amount) || D(v.amount) === debt,
+                  "Amount and available credit disagree. Enter only one.",
+                );
+                v.amount = T(debt);
+              }
+            }
+            if (known(v.unitPrice) && priceChanged) {
+              const units = instrument && M.holdingAt(rows(), instrument, v.date).units;
+              check(known(units), "Enter the total amount instead, or add units first.");
+              const total = M.mul(units, D(v.unitPrice));
+              check(
+                !totalChanged || !known(v.amount) || D(v.amount) === total,
+                "Enter a total or a unit price, or make them match.",
+              );
+              v.amount = T(total);
+            } else if (totalChanged) v.unitPrice = "";
+            if (totalChanged || priceChanged || changed("available")) {
+              v.override = "Yes";
+              v.source = "Manual";
+            }
           }
         }
         const record = revise({ ...(quick ? quickRecord(k, v) : v), kind: k }, old);
+        if (
+          k === "Snapshot" &&
+          (!old ||
+            D(record.amount) !== D(old.amount) ||
+            D(record.available) !== D(old.available) ||
+            D(record.unitPrice) !== D(old.unitPrice))
+        )
+          record.balanceAt = record.changed;
+        const balance = linkedBalance(record, v);
         const schedule = v.repeat
           ? revise({
               ...record,
@@ -1806,6 +1988,10 @@ const Finance = (() => {
         const update = (d) => {
           d.rows = d.rows.filter((r) => r.id !== record.id);
           d.rows.push(record);
+          if (balance) {
+            d.rows = d.rows.filter((r) => r.id !== balance.id);
+            d.rows.push(balance);
+          }
           if (schedule) d.rows.push(schedule);
           if (
             !old &&
@@ -1855,6 +2041,8 @@ const Finance = (() => {
         const commit = () => change((old ? "Revise " : "Add ") + k, update);
         if (
           old ||
+          balance ||
+          (k === "Snapshot" && !quick) ||
           record.status === "Approved" ||
           record.status === "Posted" ||
           record.approval === "Confirmed" ||
@@ -1865,6 +2053,20 @@ const Finance = (() => {
             note(
               "This affects only your private records. No payment, booking or study change is sent.",
             ) +
+              (balance
+                ? note(
+                    "Save statement balance · " +
+                      balance.date +
+                      " · " +
+                      amount(D(balance.amount), balance.currency) +
+                      (balance.version > 1
+                        ? " · replaces this date’s valuation and retains its history."
+                        : ""),
+                  )
+                : "") +
+              (M.assets.includes(k) || k === "Snapshot"
+                ? valuationPreview(trial.rows, balance || record)
+                : "") +
               table(
                 ["Field", "Value"],
                 S.keys(k)
@@ -1878,6 +2080,20 @@ const Finance = (() => {
       },
       quick ? (k === "Entry" ? "Review transaction" : "Save") : "Review and save",
     );
+    if (!quick && ["EPF", "PPF"].includes(k)) {
+      const f = q(".fform", dialog);
+      const describeContribution = () => {
+        q("#linked-amount", f).textContent = f.elements.contribution.value.trim()
+          ? f.elements.currency.value + " " + f.elements.contribution.value.trim()
+          : "Enter the contribution below first.";
+      };
+      f.elements.contribution.oninput = describeContribution;
+      f.elements.currency.onchange = describeContribution;
+      describeContribution();
+      f.elements.useContribution.onchange = () => {
+        f.elements.balanceValue.disabled = f.elements.useContribution.checked;
+      };
+    }
     if (quick && k === "Entry") {
       const f = q(".fform", dialog);
       f.elements.flow.onchange = () => {
@@ -1888,6 +2104,9 @@ const Finance = (() => {
     }
   }
   function records(k) {
+    const positions = M.assets.includes(k)
+      ? new Map(stats().w.items.map((i) => [i.a.id, i]))
+      : null;
     const all = of(k),
       list = all
         .filter((r) =>
@@ -1929,7 +2148,14 @@ const Finance = (() => {
               ["Select", "Record", "As of", "Status", "Details", "Actions"],
               slice.map((r) => [
                 '<input type="checkbox" aria-label="Select record" data-row="' + e(r.id) + '">',
-                e(show(r.label)),
+                "<span>" + e(show(r.label)) + "</span>" +
+                  (positions
+                    ? note(
+                        positions.has(r.id)
+                          ? "Value · " + amount(positions.get(r.id).native, r.currency)
+                          : "Outside this position",
+                      )
+                    : ""),
                 e(r.date),
                 e(r.status),
                 e(
@@ -2182,7 +2408,154 @@ const Finance = (() => {
     return alerts;
   }
   const dayMs = 86400000;
-  function position() {
+  function eligibility(i) {
+    const a = i.a;
+    if (["Loan", "Card"].includes(a.kind)) return "Debt";
+    if (a.status === "Closed") return "Closed account";
+    if (a.lien === "Yes") return "Pledged";
+    if (a.access === "Restricted") return "Restricted";
+    if (a.eligible === "Ineligible") return "Ineligible";
+    if (i.liquid) return "";
+    return (
+      ["access", "lien", "eligible"]
+        .filter((k) => !a[k] || a[k] === "Unknown")
+        .map((k) => S.title(a.kind, k))
+        .join(", ") + " to verify"
+    );
+  }
+  function actionItems(w) {
+    if (masked) return "";
+    const tasks = [];
+    const add = (title, why, action, text, id) =>
+      tasks.push(
+        "<li><div><strong>" +
+          e(title) +
+          "</strong>" +
+          note(why) +
+          "</div>" +
+          button(action, text, id) +
+          "</li>",
+      );
+    const rates =
+      w.items.some((i) => i.a.currency !== doc.settings.base) ||
+      of("Budget").some((r) => r.currency !== doc.settings.base);
+    const fx = M.latest(of("FX"), asof);
+    if (rates && (!w.rate || Date.parse(asof) - Date.parse(fx.date) > doc.settings.stale * dayMs))
+      add(
+        "Exchange rate",
+        "Enter INR per AED on or before " +
+          asof +
+          ". Missing rates exclude foreign balances from converted totals.",
+        "quick",
+        "Add rate",
+        "FX",
+      );
+    for (const i of w.items) {
+      const a = i.a;
+      if (a.kind === "Gold" && (!known(a.costBasis) || !known(a.weight)))
+        add(
+          a.label,
+          "Check net weight in grams and purchase cost. These describe the holding separately from its valuation.",
+          "edit",
+          "Review gold",
+          a.id,
+        );
+      if (!known(i.native)) {
+        const later = of("Snapshot").some((r) => r.account === a.id && r.date > asof);
+        const hint = ["EPF", "PPF"].includes(a.kind)
+          ? "Enter the closing balance on your statement. Contributions alone do not establish the balance."
+          : a.kind === "Card"
+            ? "Enter outstanding debt or set a credit limit and available credit."
+            : "Enter the total statement value in " + a.currency + " and its date.";
+        add(
+          a.label,
+          later
+            ? "A later statement exists. Move “Show totals as of” forward or enter the historical balance."
+            : hint,
+          "edit",
+          "Enter balance",
+          a.id,
+        );
+      } else if (i.snap && Date.parse(asof) - Date.parse(i.snap.date) > doc.settings.stale * dayMs)
+        add(
+          a.label,
+          "Last valuation " +
+            i.snap.date +
+            ". Check a newer statement before using it for planning.",
+          "edit",
+          "Review value",
+          a.id,
+        );
+      if (eligibility(i).endsWith("to verify"))
+        add(
+          a.label,
+          "Review " +
+            eligibility(i).replace(" to verify", "") +
+            ". Count only accessible funds with no lien and confirmed funding eligibility.",
+          "edit",
+          "Review access",
+          a.id,
+        );
+      if (
+        ["Equity", "International", "Fund"].includes(a.kind) &&
+        (!known(i.units) || !known(i.cost))
+      )
+        add(
+          a.label,
+          "Enter opening units and cost basis from your purchase records. Do not count later wallet purchases twice.",
+          "edit",
+          "Review holding",
+          a.id,
+        );
+    }
+    for (const r of of("Budget"))
+      if (!known(r.amount) || !r.frequency)
+        add(
+          r.label,
+          "Enter the planned amount and how often it occurs.",
+          "edit",
+          "Review budget",
+          r.id,
+        );
+    for (const r of of("Entry"))
+      if (r.status === "Posted" && r.currency !== doc.settings.base && !r.fx && r.date <= asof)
+        add(
+          r.label,
+          "Enter the INR per AED rate from the transaction date to include this cash flow.",
+          "edit",
+          "Review rate",
+          r.id,
+        );
+    const essential = of("Budget").filter((r) => r.flow === "Expense" && r.essential === "Yes");
+    if (!essential.length || essential.some((r) => !known(r.amount)))
+      add(
+        "Emergency reserve",
+        "Mark essential expenses in Budget and enter each amount and frequency to calculate the reserve.",
+        "go",
+        "Open budget",
+        "Budget",
+      );
+    if (!tasks.length) return "";
+    return (
+      '<details class="finance-tasks"><summary>Action items · ' +
+      tasks.length +
+      "</summary><ul>" +
+      tasks.join("") +
+      "</ul></details>"
+    );
+  }
+  function liquidityHint(w, free = false) {
+    if (!w.items.some((i) => i.liquid))
+      return "No confirmed liquid assets. Review access, lien and funding eligibility. Restricted funds stay excluded.";
+    const missing = w.items.filter((i) => i.liquid && !known(i.amount)).length;
+    return (
+      (missing ? missing + " missing balances or rates. " : "") +
+      (free
+        ? "Eligible cash less approved earmarks."
+        : "Liquid access, no lien and confirmed eligibility.")
+    );
+  }
+  function position(withTasks = true) {
     const { w, base } = stats();
     const quote = M.latest(of("FX"), asof);
     return (
@@ -2192,8 +2565,8 @@ const Finance = (() => {
           amount(w.net),
           w.missing + " missing · " + w.stale + " stale",
         ),
-        tile("Gross liquidity", amount(w.gross), "Eligible and unrestricted only"),
-        tile("Unallocated", amount(w.free), "After approved earmarks"),
+        tile("Gross liquidity", amount(w.gross), liquidityHint(w)),
+        tile("Unallocated", amount(w.free), liquidityHint(w, true)),
         tile(
           "INR per AED",
           show(quote?.rate),
@@ -2206,6 +2579,7 @@ const Finance = (() => {
             : "Manual quote required",
         ),
       ) +
+      (withTasks ? actionItems(w) : "") +
       panel(
         "Position by instrument",
         note(
@@ -2215,11 +2589,11 @@ const Finance = (() => {
             ? table(
                 ["Instrument", "Native value", "As of", "Value · " + base, "Liquidity"],
                 w.items.map((i) => [
-                  button("go", show(i.a.label), i.a.kind),
+                  button("edit", show(i.a.label), i.a.id),
                   e(amount(i.native, i.a.currency)),
                   e(i.snap?.date || "Missing") + (i.stale ? " · stale" : ""),
                   e(amount(i.amount)),
-                  i.liquid ? e(amount(i.free)) : "Excluded",
+                  i.liquid ? e(amount(i.free)) : e(eligibility(i)),
                 ]),
               )
             : note("Add accounts and dated snapshots to calculate your position.")),
@@ -2525,6 +2899,27 @@ const Finance = (() => {
           a
             .map((r) => {
               const x = P.holding(rows(), r.id, asof);
+              const item = w.items.find((i) => i.a.id === r.id);
+              if (item && x.state === "No verified trades")
+                return (
+                  "<h3>" +
+                  e(show(r.label)) +
+                  "</h3>" +
+                  tiles(
+                    tile("Current value", amount(item.native, r.currency)),
+                    tile("Cost basis", amount(item.cost, r.currency)),
+                    tile(
+                      "Unrealized",
+                      amount(
+                        known(item.cost) && known(item.native) ? item.native - item.cost : null,
+                        r.currency,
+                      ),
+                    ),
+                  ) +
+                  note(
+                    "Add verified trade dates and costs for realized returns and annualized performance.",
+                  )
+                );
               return (
                 "<h3>" +
                 e(show(r.label)) +
@@ -2609,7 +3004,7 @@ const Finance = (() => {
   function summary() {
     const alerts = warnings();
     const widgets = {
-      Position: position,
+      Position: () => position(false),
       "Cash flow": flows,
       Goals: goalView,
       Alerts: () =>
@@ -2621,6 +3016,7 @@ const Finance = (() => {
         ),
     };
     return (
+      actionItems(stats().w) +
       guide() +
       charts() +
       '<details class="fmore"><summary>Detailed overview and planning</summary>' +
@@ -2640,6 +3036,8 @@ const Finance = (() => {
       for (const [k, v] of [
         ["Known net subtotal", w.net],
         ["Missing valuations", String(w.missing)],
+        ["Gross liquidity", w.gross],
+        ["Unallocated", w.free],
         ["Planned surplus", b.surplus],
         ["Posted savings", s.saved],
       ])
@@ -2650,6 +3048,16 @@ const Finance = (() => {
           doc.settings.base,
           "Estimate",
           masked ? "Redacted" : typeof v === "bigint" ? T(v, 2) : (v ?? "Unknown"),
+        ]);
+    if (!ca)
+      for (const i of w.items)
+        result.push([
+          "Current position",
+          show(i.a.label),
+          asof,
+          i.a.currency,
+          i.snap?.date || "Missing",
+          masked ? "Redacted" : amount(i.native, i.a.currency),
         ]);
     for (const r of rows().filter(
       (x) =>
@@ -2792,6 +3200,7 @@ const Finance = (() => {
             key.who
               ? '<span class="fstatus" id="wallet-sync">' + syncLabel() + "</span>"
               : '<span class="fstatus">Device only</span>',
+            key.who ? button("syncNow", "Sync now") : "",
             button("base", doc.settings.base + " ⇄", doc.settings.base === "AED" ? "INR" : "AED"),
             button("quick", "+ Transaction", "Entry", true),
             input("asof", "Show totals as of", asof, "date"),
@@ -2965,6 +3374,7 @@ const Finance = (() => {
     if (["login", "create"].includes(a) || (a === "restore" && !key))
       return cloudConfig.url ? undefined : authenticate(a);
     if (!key) return;
+    if (a === "syncNow") return syncRead(true);
     if (a === "lock") return lock();
     if (a === "forget" && key.trusted) {
       const current = key;
