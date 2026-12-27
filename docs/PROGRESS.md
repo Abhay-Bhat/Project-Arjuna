@@ -69,3 +69,9 @@ Financials now separates local profiles from the synced portfolio. Sign-in initi
 Added consistent category pictograms, donut breakdowns, largest holdings, cash flow bars and responsive navigation. The hosted page uses a single synced wallet with verified dashboard identity and optional one-time browser pairing. Added tests for unchanged synthetic ciphertext, account mismatch after pairing, mask, mobile width, remote changes and local key removal. No production data, ownership, encryption wrappers or SQL changed. Quote changes now require explicit refresh. Cross-device checks use a simulated backend.
 
 Exercise: simulate a stale tab returning online before an edit and check the resulting revision. Interview question: why does non-exportable key storage still require server authorization and protection against script injection?
+
+## Finance balance propagation and manual refresh
+
+Added a linked statement balance to instrument editing, with an effective-value preview and one reviewed save. The optional balanceAt timestamp on new or revised valuations records the cutoff for same-day postings. Existing snapshots retain the created timestamp fallback. No SQL or backfill is required. Action items link missing values to the relevant form. Sync now reads a validated revision and keeps the current view on failure.
+
+Synthetic tests cover contribution-only edits, confirmed balances, same-date corrections, liquidity and planning, price edits, manual refresh and offline recovery. No production records were used. Exercise: post an expense before and after a replacement balance and check the resulting total. Interview question: how does a revision comparison protect an edit that overlaps a background refresh?

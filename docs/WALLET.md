@@ -9,6 +9,16 @@
 5. Review categories and trends, then close reconciled months. Reopen before correcting transactions. Review budget essentials before using reserve suggestions. A suggested allocation needs confirmation.
 6. Excel exports contain readable active records. Protect the exported file. They exclude prior versions and attachments. Deleting a record removes it from current totals. Historical copies and backups may still contain it.
 
+## Resolve missing or unexpected values
+
+1. In Accounts & investments, expand Action items. Check the date beside Show totals as of. Choose Enter balance beside the instrument. The form shows the value currently used across Finance.
+2. Enter the statement total in the instrument currency and its date. For EPF and PPF, contributions are a separate input. Use the checkbox only when the contribution figure matches the statement closing balance. Leaving the new balance blank keeps the existing valuation. Enter zero only for a confirmed zero.
+3. Review the effective value and date before approving. An earlier statement remains historical if a newer valuation exists. A same-date revision replaces the valuation used for that day and preserves its previous version in history. Include already posted transactions when replacing the balance. Later postings adjust the new total.
+4. Gross liquidity requires an open instrument with Liquid access, No lien and Confirmed funding eligibility. Check these fields against actual restrictions. Leave restricted or pledged balances excluded. Unallocated cash additionally subtracts approved earmarks. Missing rates or balances may leave a partial subtotal.
+5. Choose Sync now on a second device to read and validate the latest encrypted revision immediately. It keeps the current reporting date and filters. It does not post, backfill, refresh prices or write to the server. If offline, the existing view stays open. Finish pending edits before retrying.
+
+A dash marks a column that does not apply to the instrument. Unknown means a required input is missing. Review units and purchase cost for performance, dated FX for conversions, and essential budget amounts for reserves. Current position rows in reports use the same as-of calculation as the dashboard, including statements before the reporting period.
+
 ## Accounting and price limits
 
 A balance is an opening snapshot. Later postings adjust it until superseded by a new snapshot. For same-day changes, entry creation order matters. Retained closed accounts contribute to worth until their balances are cleared. Restricted deposits contribute to worth but are excluded from available cash. Available credit is subtracted from the credit limit to calculate outstanding debt. Currency grouping is a reporting convention. A blank value is unknown.
