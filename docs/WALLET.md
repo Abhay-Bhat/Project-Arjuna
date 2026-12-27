@@ -5,9 +5,19 @@
 1. Sign in with the assigned dashboard account. On Financials choose **Reveal portfolio**. The hosted page only offers synced Finance. Legacy device-only profiles remain in their original browser storage.
 2. On a new browser use the existing Finance password if one was previously set, or select the offline recovery key. No new password is created. On a private device, select **Trust this browser** to skip further pairing. In Settings choose **Forget this browser** to remove its saved key and lock Finance. Keep the recovery key offline.
 3. Accounts & investments groups positions by type. The donut and ranked bars use positive known assets in the selected reporting currency. Debts are shown in the table and still count toward net worth. Choose a category for its holdings. Daily wallet compares six months of cash flow and shows spending by category. Choose Mask to hide values or Lock vault to close. Prices are saved only when you explicitly refresh them.
-4. Use **Daily wallet** to post income, expenses and transfers. Choose the paying account and date. Confirm recurring occurrences after checking the amount. Record both sides of investment trades using the holding link. Lending and borrowing entries affect cash. Maintain outstanding loan or receivable balances separately.
+4. Use **Daily wallet** to post income, expenses and transfers. Choose the paying account and date. Confirm recurring occurrences after checking the amount. Record both sides of investment trades using the holding link. Link borrowing to a Loan and lending to an Other asset receivable in the same currency to update both balances. Unlinked payments affect cash only.
 5. Review categories and trends, then close reconciled months. Reopen before correcting transactions. Review budget essentials before using reserve suggestions. A suggested allocation needs confirmation.
 6. Excel exports contain readable active records. Protect the exported file. They exclude prior versions and attachments. Deleting a record removes it from current totals. Historical copies and backups may still contain it.
+
+## Record once, review everywhere
+
+Use **+ Transaction** to create one record. Review the affected accounts, net worth and unallocated funds before approving. Transfers and card repayments include both accounts in the same record. For conversions, enter the actual amount received. Fees affect the paying account and spending. Refunds and reimbursements reduce spending in the chosen category. Choose the original expense category for a matching offset. The donut shows positive net expenses and lists categories with net credits separately.
+
+Daily wallet shows current balances through the reporting date. Its date range filters transactions and cash flow, while balances include earlier activity. Use **History & imports** for the complete register, including planned items. Change or delete the original payment there or in Daily wallet. Deleting a payment moves it to Trash. Restore it there to include it again. A planned payment starts affecting balances when posted. Editing a recurring payment changes only that occurrence unless you select the option to update future payments.
+
+Possible duplicates are grouped by paying account, date, flow, normalized description, amount and destination. Compare them in Daily wallet before removing anything. Distinct purchases can have identical descriptions. Existing matches remain counted until reviewed. A repeated external statement reference on the same account is blocked. Use Sync now to load edits from another device.
+
+Enter a confirmed starting statement for each linked account, loan or receivable. A later statement supersedes earlier activity for that instrument. Do not re-enter a transfer as another income or expense. Investment purchases and redemptions need an explicit holding link and units. Unlinked movements do not infer an asset or invent a value. Budgets stay as targets. The monthly budget left is derived from posted spending. Missing conversion rates leave the remainder unknown.
 
 ## Resolve missing or unexpected values
 

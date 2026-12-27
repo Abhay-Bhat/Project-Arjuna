@@ -70,6 +70,12 @@ Added consistent category pictograms, donut breakdowns, largest holdings, cash f
 
 Exercise: simulate a stale tab returning online before an edit and check the resulting revision. Interview question: why does non-exportable key storage still require server authorization and protection against script injection?
 
+## Transaction propagation and duplicate review
+
+Wallet and dashboard views share signed cash-flow calculations and indexed account postings. Optional counterpart IDs link loans and receivables. A postedAt timestamp distinguishes a planned entry posted after a same-day balance. No data migration or automatic deletion is needed. Regression tests exercise transfers, refunds, fees, edits, reopening, duplicates, recurring changes and balance cutoffs with synthetic records. See [wallet guide](WALLET.md).
+
+Exercise: post a transfer with a fee, edit the destination, then archive and restore it. Verify that only the fee affects spending. Interview question: why should matching amounts trigger review while a repeated bank reference can block an import?
+
 ## Finance balance propagation and manual refresh
 
 Added a linked statement balance to instrument editing, with an effective-value preview and one reviewed save. The optional balanceAt timestamp on new or revised valuations records the cutoff for same-day postings. Existing snapshots retain the created timestamp fallback. No SQL or backfill is required. Action items link missing values to the relevant form. Sync now reads a validated revision and keeps the current view on failure.

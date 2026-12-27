@@ -42,6 +42,10 @@ const after = { ...entry("second", "cash", "Expense", "3"), created: evening };
 const position = M.worth([bank, correction, posted, after], currency, asof);
 assert.equal(position.net, D(117));
 assert.equal(position.gross, position.net);
+assert.equal(
+  M.worth([bank, correction, { ...posted, postedAt: evening }], currency, asof).net,
+  D(110),
+);
 assert.equal(position.free, position.net);
 const stock = make("share", "Equity", { quantity: "10", costBasis: "90" });
 const purchase = {
@@ -58,6 +62,73 @@ assert.equal(
   M.worth([pension, { ...valuation, account: "pension", amount: "0" }], currency, asof).net,
   0n,
 );
+// Recompute projections from the ledger, never from a previously derived balance.
+{
+  const src = make("src", "Account", { access: "Liquid", eligible: "Confirmed", lien: "No" });
+  const dst = make("dst", "Account", { currency: "INR" });
+  const loan = make("loan", "Loan", {});
+  const owed = make("owed", "Other asset", {});
+  const seed = [
+    src,
+    dst,
+    loan,
+    owed,
+    ...[src, dst, loan, owed].map((account, i) =>
+      make("opening" + i, "Snapshot", {
+        account: account.id,
+        amount: i ? "0" : "100",
+        currency: account.currency,
+      }),
+    ),
+    make("rate", "FX", { rate: "20" }),
+  ];
+  const move = {
+    ...entry("move", "src", "Currency conversion", "10", "dst"),
+    received: "200",
+    fee: "1",
+  };
+  const spend = { ...entry("buy", "src", "Expense", "12"), category: "Shopping", fee: "2" };
+  const refund = { ...entry("return", "src", "Refund", "4"), category: "Shopping" };
+  const borrowed = { ...entry("credit", "src", "Borrowing", "40"), counterpart: "loan" };
+  const lent = { ...entry("lend", "src", "Lending", "8"), counterpart: "owed" };
+  const ledger = [...seed, move, spend, refund, borrowed, lent];
+  const project = (data) => M.worth(data, currency, asof);
+  const balance = (data, id) => project(data).items.find((i) => i.a.id === id).native;
+  const before = JSON.stringify(ledger);
+  assert.equal(balance(ledger, "src"), D(111));
+  assert.equal(balance(ledger, "dst"), D(200));
+  assert.equal(balance(ledger, "loan"), D(40));
+  assert.equal(balance(ledger, "owed"), D(8));
+  assert.equal(project(ledger).net, D(89));
+  assert.equal(project(ledger).free, D(111));
+  assert.deepEqual(project(ledger), project(ledger));
+  assert.equal(JSON.stringify(ledger), before);
+  const summary = M.savings(ledger, currency, date, asof);
+  assert.equal(summary.categories.get("Shopping"), D(8));
+  assert.equal(summary.categories.get("Fees"), D(3));
+  assert.equal(summary.expense, D(11));
+  const edit = ledger.map((r) => (r === spend ? { ...r, amount: "15" } : r));
+  assert.equal(project(edit).net, D(86));
+  for (const patch of [{ status: "Planned" }, { deleted: "archived" }, { date: "2031-01-01" }]) {
+    const reverted = ledger.map((r) => (r === move ? { ...r, ...patch } : r));
+    assert.equal(balance(reverted, "src"), D(122));
+    assert.equal(balance(reverted, "dst"), 0n);
+    assert.equal(project(reverted).net, D(90));
+  }
+  assert.equal(
+    M.duplicateGroups([...ledger, { ...spend, id: "again", amount: "12.00" }]).length,
+    1,
+  );
+  assert.equal(
+    M.duplicateGroups([...ledger, { ...spend, id: "again", deleted: "archived" }]).length,
+    0,
+  );
+  assert.equal(
+    M.reconcile(rows, { account: "b", opening: "10", closing: "2", start: date, date: asof }),
+    0n,
+  );
+  assert.equal(balance([...seed.filter((r) => r.id !== "opening0"), spend], "src"), null);
+}
 const base = { rows, audit: [] };
 const local = structuredClone(base),
   remote = structuredClone(base);
