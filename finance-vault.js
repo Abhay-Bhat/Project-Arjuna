@@ -250,6 +250,7 @@ const FinanceVault = (() => {
     verifyBeforeCreate,
     b64,
     raw,
+    derive, seal, open, bytes,
   };
 })();
 if (typeof module !== "undefined") module.exports = FinanceVault;

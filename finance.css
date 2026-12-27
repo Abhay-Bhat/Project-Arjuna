@@ -356,3 +356,81 @@ dialog:has(.fform) .flex {
     gap: 6px;
   }
 }
+
+.fform [hidden] {
+  display: none;
+}
+.walletgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: var(--space);
+}
+.walletcal,
+.walletbars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+  align-items: center;
+}
+.walletcal button,
+.walletbars button {
+  padding: 8px 2px;
+  white-space: normal;
+  font-size: 12px;
+  min-width: 0;
+}
+.walletbars {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.walletbars span {
+  height: 140px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 8px;
+}
+.walletbars i {
+  width: 26%;
+  background: #169c87;
+  border-radius: 4px 4px 0 0;
+}
+.walletbars i + i {
+  background: #ed9351;
+}
+.walletchart {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.walletlegend {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: min(100%, 210px);
+}
+.walletlegend button {
+  white-space: normal;
+  text-align: left;
+  font-weight: 500;
+}
+.walletlegend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.ring {
+  border-radius: 50%;
+  width: clamp(116px, 11vw, 190px);
+  aspect-ratio: 1;
+  mask: radial-gradient(circle, transparent 43%, black 44%);
+}
+.fform details summary {
+  cursor: pointer;
+  padding: 10px 0;
+}

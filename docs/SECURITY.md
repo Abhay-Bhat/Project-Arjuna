@@ -9,4 +9,4 @@ The learning migration inherits the existing account and version controls. The a
 
 ## Personal Mission Control · Finance
 
-See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance supports separate local and owner-provisioned encrypted vaults. See [Wallet setup and access controls](WALLET.md).
