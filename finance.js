@@ -61,6 +61,7 @@ const Finance = (() => {
   const panel = (t, body) => '<section class="fpanel"><h2>' + e(t) + "</h2>" + body + "</section>";
   const tile = (title, value, hint = "") =>
     '<div class="ftile"><small>' +
+    (identities.has(title) ? emblem(title, false) : "") +
     e(title) +
     "</small><strong>" +
     e(value) +
@@ -264,76 +265,69 @@ const Finance = (() => {
     subscription?.unsubscribe();
     subscription = conn.subscription;
     const { record, who } = conn;
-    function login(recover) {
+    const cached = await PrivateSync.remembered(who, record).catch(() => null);
+    session(token);
+    if (cached) {
+      preflight(cached.doc.rows);
+      start(cached.k, record, cached.doc);
+      notify("Portfolio revealed");
+      return;
+    }
+    function pair(useFile) {
       form(
-        recover ? "Set a Finance password" : "Unlock private wallet",
+        "Connect this browser",
         note(
-          recover
-            ? "Select Wallet.recovery.key from your computer. Choose a separate Finance password of at least 12 characters. Your existing investments will open after you save."
-            : "Your study account is verified. Enter your separate Finance password.",
+          "Your account is verified. Unlock your encrypted portfolio once on this browser. Only trust a private device.",
         ) +
-          (recover ? file("rescue", "Wallet.recovery.key", ".key") : "") +
-          input(
-            "secret",
-            recover ? "New Finance password" : "Finance password",
-            "",
-            "password",
-            'required minlength="12" autocomplete="off"',
-          ) +
-          (recover
-            ? input(
-                "again",
-                "Confirm password",
+          (useFile
+            ? file("rescue", "Select Wallet.recovery.key", ".key")
+            : input(
+                "secret",
+                "Existing Finance password",
                 "",
                 "password",
-                'required minlength="12" autocomplete="off"',
-              )
-            : '<button type="button" id="resetWallet">Use recovery key</button>'),
+                'required autocomplete="current-password"',
+              )) +
+          (record.current.login
+            ? '<button type="button" id="switchMethod">' +
+              (useFile ? "Use existing password" : "Use recovery key") +
+              "</button>"
+            : "") +
+          '<label><input name="trust" type="checkbox"> Trust this browser for future visits</label>' +
+          note(
+            "This saves a non-exportable key in this browser. Anyone using your signed-in browser can reveal values. Forget this browser to remove the key.",
+          ),
         async (v) => {
-          if (recover)
-            check(v.again === v.secret && v.rescue.size < 128, "Check the passwords and key file.");
+          if (useFile)
+            check(v.rescue?.size > 0 && v.rescue.size < 128, "Choose your recovery key file.");
           const { k, doc: value } = await PrivateSync.unlock(
             who,
             record,
             v.secret,
-            recover ? (await v.rescue.text()).trim() : null,
+            useFile ? (await v.rescue.text()).trim() : null,
           );
           session(token);
           preflight(value.rows);
-          let saved = record;
-          if (recover) {
-            const next = structuredClone(value);
-            next.audit.push({
-              at: stamp(),
-              id: uuid(),
-              action: "Finance password set",
-              version: record.version + 1,
-            });
-            const out = await PrivateSync.save(
-              k,
-              record,
-              value,
-              next,
-              (items, b, a) => {
-                preflight(items);
-                checkClosed(b, a);
-              },
-              () => session(token),
-            );
-            saved = out.record;
-            value.audit = next.audit;
+          if (v.trust) {
+            await PrivateSync.browserKey(who, record, "save", k.key);
+            session(token);
+            k.trusted = true;
           }
-          session(token);
-          start(k, saved, value);
-          setTimeout(() => {
-            if (key === k) updateQuotes().catch(fail);
-          }, 0);
+          start(k, record, value);
+          notify("Portfolio revealed");
         },
-        recover ? "Save and show investments" : "Unlock and show investments",
+        "Reveal portfolio",
       );
-      if (!recover) q("#resetWallet").onclick = () => login(true);
+      if (record.current.login) q("#switchMethod").onclick = () => pair(!useFile);
     }
-    login(!record.current.login);
+    pair(!record.current.login);
+  }
+  function syncLabel(online = navigator.onLine) {
+    return online ? "Synced · v" + prior.version : "Sync paused · check connection";
+  }
+  function connectionStatus(online) {
+    const badge = q("#wallet-sync");
+    if (badge && key?.who) badge.textContent = syncLabel(online);
   }
   async function syncRead() {
     if (!key?.who || busy || dialog.open || refreshing || document.hidden) return;
@@ -343,6 +337,7 @@ const Finance = (() => {
     refreshing = true;
     try {
       const remote = await PrivateSync.read(k.who);
+      if (token === epoch) connectionStatus(true);
       if (
         token !== epoch ||
         busy ||
@@ -351,7 +346,7 @@ const Finance = (() => {
         remote.version <= version
       )
         return;
-      if (remote.current.login.body !== prior.current.login.body) {
+      if (remote.current.login?.body !== prior.current.login?.body) {
         lock();
         return;
       }
@@ -361,6 +356,9 @@ const Finance = (() => {
       doc = fresh;
       prior = remote;
       render();
+    } catch (err) {
+      if (token === epoch) connectionStatus(false);
+      throw err;
     } finally {
       refreshing = false;
     }
@@ -1207,8 +1205,8 @@ const Finance = (() => {
               e(r.date),
               e(show(r.label)) + " · " + e(r.flow),
               e(show(find(r.account)?.label)),
-              e(show(r.category)),
-              e(amount(D(r.amount), r.currency)),
+              masked ? e(show(r.category)) : emblem(r.category || "Uncategorised"),
+              (masked ? "" : emblem(r.flow, false)) + e(amount(D(r.amount), r.currency)),
               tools(
                 button("edit", "Edit", r.id),
                 button("delete", "Delete", r.id),
@@ -1288,7 +1286,134 @@ const Finance = (() => {
       panel(month + " · select a day", cal) +
       expenses(list) +
       "</div>" +
+      (!masked ? trend() : "") +
       panel("Transactions", txnList(list))
+    );
+  }
+  const symbols = {
+    bank: "M2 9L12 3l10 6H2Zm2 12h16M6 12v6m6-6v6m6-6v6",
+    chart: "M3 19h18M5 16v-4m6 4V8m6 8V4M3 9l6-5 4 1 6-3",
+    fund: "M10 3a9 9 0 1 0 11 11H10ZM14 3v7h7a9 9 0 0 0-7-7Z",
+    vault: "M4 3h16v18H4ZM4 7h16M8 12h8M8 16h4",
+    gold: "M3 18l3-8h12l3 8H3ZM8 10l2-5h5l2 5",
+    card: "M3 5h18v14H3ZM3 10h18M6 15h4",
+    shop: "M4 8h16l1 13H3ZM9 10V6a3 3 0 0 1 6 0v4",
+    home: "M2 11L12 3l10 8M5 10v11h14V10M10 21v-7h4v7",
+    in: "M19 5 5 19M5 6v13h13",
+    out: "M5 19 19 5M6 5h13v13",
+    globe: "M3 12h18M12 3a9 9 0 1 0 .01 0M12 3q-8 9 0 18 8-9 0-18",
+    goal: "M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 12l9-9",
+    wallet: "M20 8V5H3v15h17v-5M3 8h18v7h-7V9",
+  };
+  const identities = new Map(
+    Object.entries({
+      Account: ["#0d9488", "bank", "Bank & cash"],
+      Equity: ["#3979ef", "chart", "Stocks"],
+      Fund: ["#9265e8", "fund", "Mutual funds"],
+      FD: ["#0891b2", "vault", "Fixed deposits"],
+      PPF: ["#ce56a2", "vault", "PPF"],
+      EPF: ["#5b63db", "bank", "EPF"],
+      Card: ["#e35064", "card", "Credit cards"],
+      Loan: ["#d65b24", "card", "Loans"],
+      Gold: ["#d49a15", "gold", "Gold"],
+      International: ["#1aa097", "globe", "International"],
+      Property: ["#76a326", "home", "Property"],
+      Shopping: ["#cc559d", "shop"],
+      "Daily expenses": ["#ea842c", "wallet"],
+      "Recurring bills": ["#8055da", "vault"],
+      Expense: ["#e05551", "out"],
+      Income: ["#07996c", "in"],
+      Received: ["#07996c", "in"],
+      Spent: ["#e05551", "out"],
+      Savings: ["#417deb", "goal"],
+      Summary: ["#0d9488", "fund"],
+      Wallet: ["#df8037", "wallet"],
+      Assets: ["#3979ef", "chart"],
+      Plan: ["#9265e8", "goal"],
+      Reports: ["#0891b2", "vault"],
+      Guide: ["#8997ae", "vault"],
+    }),
+  );
+  function identity(name) {
+    const text = String(name || "Other");
+    return (
+      identities.get(text) ||
+      [...identities].find(([label]) => label.toLowerCase() === text.toLowerCase())?.[1] || [
+        "hsl(" +
+          Array.from(text).reduce((v, c) => (v * 31 + c.codePointAt(0)) % 360, 0) +
+          " 62% 48%)",
+        "wallet",
+      ]
+    );
+  }
+  function emblem(name, label = true) {
+    const [color, icon, title] = identity(name);
+    return (
+      '<span class="money-mark" style="--tone:' +
+      color +
+      '"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="' +
+      symbols[icon] +
+      '"/></svg>' +
+      (label ? e(title || name) : "") +
+      "</span>"
+    );
+  }
+  function leaders(items) {
+    const ranked = items
+      .filter((i) => i.amount > 0n && !["Loan", "Card"].includes(i.a.kind))
+      .sort((a, b) => Number(b.amount - a.amount));
+    const total = M.sum(ranked.map((i) => i.amount));
+    return panel(
+      "Largest holdings",
+      ranked.length
+        ? '<div class="money-rank">' +
+            ranked
+              .slice(0, 5)
+              .map(({ a, amount: n }) => {
+                const share = (100 * Number(n)) / Number(total);
+                return (
+                  '<button data-fin="edit" data-key="' +
+                  e(a.id) +
+                  '" style="--tone:' +
+                  identity(a.kind)[0] +
+                  '">' +
+                  emblem(a.kind, false) +
+                  "<span>" +
+                  e(a.label) +
+                  "</span><strong>" +
+                  e(amount(n)) +
+                  "</strong><small>" +
+                  share.toFixed(1) +
+                  '%</small><i><b style="width:' +
+                  share +
+                  '%"></b></i></button>'
+                );
+              })
+              .join("") +
+            "</div>" +
+            note(
+              "Share of positive asset values in " +
+                doc.settings.base +
+                ". Select a holding to edit it.",
+            )
+        : note("Add dated balances or exchange rates to compare holdings."),
+    );
+  }
+  function allocation(items) {
+    const assets = items.filter((i) => !["Loan", "Card"].includes(i.a.kind));
+    const missing = assets.filter((i) => !known(i.amount)).length;
+    return (
+      '<div class="walletgrid">' +
+      chart(
+        "Asset allocation",
+        assets.map((i) => [i.a.kind, i.amount]),
+        "assetGroup",
+      ) +
+      leaders(assets) +
+      "</div>" +
+      (missing
+        ? note(missing + " holdings without a converted value are excluded from the charts.")
+        : "")
     );
   }
   function chart(title, items, action) {
@@ -1305,7 +1430,7 @@ const Finance = (() => {
       legend = [];
     for (const [name, n] of [...groups].sort((a, b) => Number(b[1] - a[1]))) {
       const fraction = (Number(n) / Number(total)) * 100;
-      const color = "hsl(" + Math.round((colors.length * 137 + 167) % 360) + " 60% 47%)";
+      const color = identity(name)[0];
       colors.push(color + " " + cursor + "% " + (cursor + fraction) + "%");
       cursor += fraction;
       legend.push(
@@ -1313,10 +1438,8 @@ const Finance = (() => {
           action +
           '" data-key="' +
           e(name) +
-          '"><i style="background:' +
-          color +
-          '"></i>' +
-          e(name) +
+          '">' +
+          emblem(name) +
           " <strong>" +
           fraction.toFixed(1) +
           "%</strong> · " +
@@ -1326,9 +1449,13 @@ const Finance = (() => {
     }
     return panel(
       title,
-      '<div class="walletchart"><div class="ring" aria-hidden="true" style="background:conic-gradient(' +
+      '<div class="walletchart"><div class="money-donut"><div class="ring" aria-hidden="true" style="background:conic-gradient(' +
         colors.join(",") +
-        ')"></div><div class="walletlegend">' +
+        ')"></div><span>' +
+        groups.size +
+        "<small>" +
+        (groups.size === 1 ? "category" : "categories") +
+        '</small></span></div><div class="walletlegend">' +
         legend.join("") +
         "</div></div>",
     );
@@ -1407,9 +1534,9 @@ const Finance = (() => {
   function portfolio() {
     const { w } = stats(),
       base = doc.settings.base;
-    const shown = w.items.filter(
-      ({ a }) => region === "All" || a.currency === (region === "India" ? "INR" : "AED"),
-    );
+    const shown = w.items
+      .filter(({ a }) => region === "All" || a.currency === (region === "India" ? "INR" : "AED"))
+      .sort((a, b) => M.assets.indexOf(a.a.kind) - M.assets.indexOf(b.a.kind));
     return (
       panel(
         "Accounts & investments",
@@ -1424,6 +1551,7 @@ const Finance = (() => {
             "Grouped by currency. Balances include posted activity after each snapshot. Deposits awaiting renewal use principal only. Select a value to update it.",
           ) +
           note(quoteMessage) +
+          (!masked ? allocation(shown) : "") +
           (shown.length
             ? table(
                 ["Holding", "Units", "Cost", "Current", "Gain / loss", "INR", "AED", "Actions"],
@@ -1433,7 +1561,8 @@ const Finance = (() => {
                     cost = i.cost,
                     gain = known(cost) && known(i.native) ? i.native - cost : null;
                   return [
-                    button("edit", show(a.label), a.id) +
+                    (masked ? "" : emblem(a.kind)) +
+                      button("edit", show(a.label), a.id) +
                       note(
                         a.kind +
                           " · " +
@@ -1446,7 +1575,14 @@ const Finance = (() => {
                     e(show(known(qty) ? T(qty).replace(/\.?0+$/, "") : null)),
                     e(amount(cost, a.currency)),
                     button("value", amount(i.native, a.currency), a.id),
-                    e(amount(gain, a.currency)) +
+                    (masked || !known(gain) || gain === 0n
+                      ? ""
+                      : '<span class="money-delta ' +
+                        (gain > 0n ? "up" : "down") +
+                        '">' +
+                        (gain > 0n ? "▲ Gain" : "▼ Loss") +
+                        "</span>") +
+                      e(amount(gain, a.currency)) +
                       (known(gain) && cost > 0n
                         ? " · " + e(show(T(M.div(gain * 100n * M.unit, cost), 2))) + "%"
                         : ""),
@@ -2586,7 +2722,8 @@ const Finance = (() => {
                 "</label>",
             )
             .join("") +
-          '<label><input type="checkbox" name="daily" ' +
+          (key.who ? "<label hidden>" : "<label>") +
+          '<input type="checkbox" name="daily" ' +
           (doc.settings.daily ? "checked" : "") +
           ">Daily encrypted snapshots while open</label><button>Save preferences</button></form>",
       ) +
@@ -2594,9 +2731,10 @@ const Finance = (() => {
         ? panel(
             "Encrypted sync",
             note(
-              "Your password stays on this device. Keep the recovery key offline. Sync checks every 20 seconds while open.",
+              "Keep the recovery key offline. Changes sync on save. This screen checks for updates every 20 seconds and when you return or reconnect.",
             ) +
               tools(
+                key.trusted ? button("forget", "Forget this browser") : "",
                 button("backup", "Encrypted backup"),
                 button("system", "System theme"),
                 button("notify", doc.reminders ? "Disable reminders" : "Enable reminders"),
@@ -2652,12 +2790,13 @@ const Finance = (() => {
       (key
         ? tools(
             key.who
-              ? '<span class="fstatus">Synced · ' + rows().length + " active records</span>"
+              ? '<span class="fstatus" id="wallet-sync">' + syncLabel() + "</span>"
               : '<span class="fstatus">Device only</span>',
             button("base", doc.settings.base + " ⇄", doc.settings.base === "AED" ? "INR" : "AED"),
             button("quick", "+ Transaction", "Entry", true),
             input("asof", "Show totals as of", asof, "date"),
             button("mask", masked ? "Reveal" : "Mask"),
+
             cloudConfig.url ? "" : button("lock", "Lock vault", "", true),
           )
         : '<span class="fstatus">Private · locked</span>') +
@@ -2679,28 +2818,34 @@ const Finance = (() => {
       main.innerHTML =
         header +
         (synced
-          ? '<div class="fhero"><small>SYNCED FINANCE</small><h2>Open your imported portfolio</h2>' +
+          ? '<div class="fhero"><small>PRIVATE FINANCE</small><h2>Your portfolio</h2>' +
             note(
               sessionPresent
-                ? "Verify your account and unlock your accounts and investments. Your Excel records are already stored in the encrypted wallet if your account was provisioned."
-                : "Sign in with the account linked to your portfolio. Return here to unlock your Excel records.",
+                ? "Reveal balances, investments and spending for your verified account."
+                : "Sign in to see your private portfolio on this device.",
             ) +
             tools(
               sessionPresent
-                ? button("cloud", "Open synced Finance", "", true)
+                ? button("cloud", "Reveal portfolio", "", true)
                 : button("signin", "Sign in to Finance", "", true),
             ) +
             "</div>" +
             panel(
-              "First time on this account?",
+              "One dashboard login",
               note(
-                "After signing in, choose Open synced Finance. Select Wallet.recovery.key from your computer and create a Finance password. On future visits enter that password to see your holdings.",
-              ) + note("The Excel file is not the recovery key. Keep your key private."),
-            ) +
-            "<details><summary>Use a separate local profile</summary>" +
-            local +
-            "</details>"
+                "The first time you use a browser, connect it with your recovery key or existing Finance password. On trusted browsers, sign in and select Reveal portfolio. Your numbers stay hidden until then.",
+              ),
+            )
           : local);
+      return;
+    }
+    if (key.who && masked) {
+      main.innerHTML =
+        header +
+        panel(
+          "Values hidden",
+          note("Choose Reveal to show your portfolio or lock the vault when finished."),
+        );
       return;
     }
     const menu = (v, t = v) =>
@@ -2709,6 +2854,7 @@ const Finance = (() => {
       '" ' +
       (tab === v ? 'aria-current="page"' : "") +
       ">" +
+      (identities.has(v) ? emblem(v, false) : "") +
       e(t) +
       "</button>";
     main.innerHTML =
@@ -2749,6 +2895,13 @@ const Finance = (() => {
         )
         .join("") +
       '</aside><div id="fbody" aria-live="polite"></div></div>';
+    const side = q(".fshell aside");
+    const selected = side.querySelector('[aria-current="page"]');
+    if (selected && matchMedia("(max-width:900px)").matches)
+      side.scrollTop = Math.max(
+        0,
+        selected.getBoundingClientRect().top - side.getBoundingClientRect().top - 60,
+      );
     const body = q("#fbody");
     try {
       body.innerHTML =
@@ -2809,9 +2962,16 @@ const Finance = (() => {
       return;
     }
     if (a === "cloud" && !key) return openPrivate();
-    if (["login", "create"].includes(a) || (a === "restore" && !key)) return authenticate(a);
+    if (["login", "create"].includes(a) || (a === "restore" && !key))
+      return cloudConfig.url ? undefined : authenticate(a);
     if (!key) return;
     if (a === "lock") return lock();
+    if (a === "forget" && key.trusted) {
+      const current = key;
+      await PrivateSync.browserKey(key.who, prior, "forget");
+      if (key === current) lock();
+      return;
+    }
     if (a === "closeMonth") {
       check(!masked, "Reveal values to close a month.");
       const month = asof.slice(0, 7);
@@ -2844,7 +3004,26 @@ const Finance = (() => {
       return;
     }
     if (a === "quotes") return updateQuotes(true);
-    if (a === "assetGroup") return action("go", v);
+    if (a === "assetGroup") {
+      const items = stats().w.items.filter(
+        (i) =>
+          i.a.kind === v &&
+          (tab !== "Assets" ||
+            region === "All" ||
+            i.a.currency === (region === "India" ? "INR" : "AED")),
+      );
+      return modal(
+        sectionName(v),
+        table(
+          ["Holding", "Current value", ""],
+          items.map((i) => [
+            emblem(v, false) + e(i.a.label),
+            e(amount(i.native, i.a.currency)),
+            button("edit", "Edit", i.a.id),
+          ]),
+        ),
+      );
+    }
     if (a === "category")
       return modal(
         v,
@@ -2931,7 +3110,7 @@ const Finance = (() => {
     if (a === "mask") {
       masked = !masked;
       render();
-      if (!masked && key.who) updateQuotes().catch(fail);
+
       return;
     }
     if (a === "backup" && key.who)
@@ -3129,6 +3308,13 @@ const Finance = (() => {
     });
     for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, touch);
     window.addEventListener("pagehide", lock);
+    const catchUp = () =>
+      syncRead().catch(() => {
+        if (key?.who) notify("Sync paused. Check your connection.");
+      });
+    window.addEventListener("online", catchUp);
+    window.addEventListener("offline", () => connectionStatus(false));
+    document.addEventListener("visibilitychange", catchUp);
     if (window.BroadcastChannel) {
       channel = new BroadcastChannel("arjuna-vault-lock");
       channel.onmessage = () => {
