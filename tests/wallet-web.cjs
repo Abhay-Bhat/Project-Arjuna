@@ -28,6 +28,31 @@ async function fixture() {
     batches: [],
     rows: [
       { ...row, id: "bank", kind: "Account" },
+      {
+        ...row,
+        id: "share",
+        kind: "Equity",
+        quantity: "3",
+        label: "Synthetic holding",
+        costBasis: "18",
+      },
+      {
+        ...row,
+        id: "quote",
+        kind: "Snapshot",
+        account: "share",
+        amount: "21",
+        unitPrice: "7",
+        label: "Synthetic valuation",
+      },
+      {
+        ...row,
+        id: "pension",
+        kind: "EPF",
+        label: "Test retirement",
+        contribution: "42",
+        access: "Restricted",
+      },
       { ...row, id: "balance", kind: "Snapshot", account: "bank", amount: "100" },
     ],
   };
@@ -100,6 +125,7 @@ async function fixture() {
                 return this;
               },
               maybeSingle() {
+                if (window.readError) return { error: { message: "Offline" } };
                 return { data: structuredClone(window.row) };
               },
               update(v) {
@@ -135,13 +161,71 @@ async function fixture() {
     await p.check("[name=trust]");
     await submit();
     await p.waitForSelector("aside");
-    await p.locator("#fbody").getByText("Test wallet", { exact: true }).first().waitFor();
+    await p.locator(".money-rank").getByText("Test wallet", { exact: true }).first().waitFor();
     assert.equal(await p.evaluate(() => row.revision), 1);
     await p.waitForSelector(".money-donut");
     await p.waitForSelector(".money-rank button");
     await click("mask");
     assert.equal(await p.locator("main").getByText("Test wallet").count(), 0);
     await click("mask");
+    const openItem = async (id) =>
+      p
+        .locator('table [data-fin=edit][data-key="' + id + '"]')
+        .first()
+        .click();
+    const approve = async () => {
+      await submit();
+      await p.getByText("Approve change").click();
+      await p.waitForSelector("dialog", { state: "hidden" });
+    };
+    await p.locator(".finance-tasks summary").first().click();
+    assert((await p.locator(".finance-tasks").first().innerText()).includes("closing balance"));
+    await openItem("pension");
+    await p.fill("[name=contribution]", "50");
+    await approve();
+    assert.equal(
+      await p.locator("[data-fin=value][data-key=pension]").first().innerText(),
+      "Unknown",
+    );
+    await openItem("pension");
+    await p.check("[name=useContribution]");
+    await approve();
+    assert.equal(
+      await p.locator("[data-fin=value][data-key=pension]").first().innerText(),
+      "AED 50.00",
+    );
+    await openItem("pension");
+    await p.fill("[name=balanceValue]", "78");
+    await approve();
+    await go("Snapshot");
+    await openItem("quote");
+    await p.fill("dialog [name=unitPrice]", "8");
+    await approve();
+    await openItem("quote");
+    assert.equal(await p.inputValue("dialog [name=unitPrice]"), "8");
+    assert.equal(Number(await p.inputValue("dialog [name=amount]")), 24);
+    await p.fill("dialog [name=notes]", "Reviewed");
+    await approve();
+    await openItem("quote");
+    assert.equal(await p.inputValue("dialog [name=unitPrice]"), "8");
+    await p.keyboard.press("Escape");
+    assert((await p.locator("#fbody").innerText()).includes("AED 78.00"));
+    await go("Assets");
+    await openItem("bank");
+    for (const [k, v] of Object.entries({ access: "Liquid", lien: "No", eligible: "Confirmed" }))
+      await p.selectOption("dialog [name=" + k + "]", v);
+    await approve();
+    assert(
+      (await p.locator(".ftile").filter({ hasText: "Gross liquidity" }).innerText()).includes(
+        "100.00",
+      ),
+    );
+    await go("Plan");
+    assert(
+      (await p.locator(".ftile").filter({ hasText: "Eligible cash" }).innerText()).includes(
+        "100.00",
+      ),
+    );
     for (const k of ["Assets", "Plan", "Wallet", "Summary"]) {
       await go(k);
       assert.equal(await p.getByText("Check inputs").count(), 0);
@@ -170,7 +254,7 @@ async function fixture() {
     await click("cloud");
     assert.equal(await p.locator("[name=secret]").count(), 0);
     await p.waitForSelector("aside");
-    await p.locator("#fbody").getByText("Test wallet", { exact: true }).first().waitFor();
+    await p.locator(".money-rank").getByText("Test wallet", { exact: true }).first().waitFor();
     await go("Wallet");
     await p.getByText("Fixture test purchase", { exact: false }).first().waitFor();
     await p.waitForSelector(".walletlegend svg");
@@ -186,9 +270,29 @@ async function fixture() {
       doc.rows.find((r) => r.kind === "Entry").label = "Remote update";
       row.revision++;
       row.envelope.box = await FinanceVault.seal(k.key, doc, k.tag + ":" + row.revision);
-      window.dispatchEvent(new Event("online"));
     }, recovery);
+    const remoteCopy = await p.evaluate(() => JSON.stringify(row));
+    await click("syncNow");
     await p.getByText("Remote update", { exact: false }).first().waitFor();
+    await click("syncNow");
+    await p.waitForFunction(() =>
+      document.querySelector("output").textContent.includes("Already up to date"),
+    );
+    assert.equal(await p.evaluate(() => JSON.stringify(row)), remoteCopy);
+    await p.evaluate(() => (window.readError = true));
+    await click("syncNow");
+    await p.waitForFunction(() =>
+      document.querySelector("output").textContent.includes("Sync failed"),
+    );
+    assert.equal(await p.evaluate(() => JSON.stringify(row)), remoteCopy);
+    assert((await p.locator("#fbody").innerText()).includes("Remote update"));
+    await p.evaluate(() => {
+      window.readError = false;
+      window.dispatchEvent(new Event("online"));
+    });
+    await p.waitForFunction(() =>
+      document.querySelector("#wallet-sync").textContent.includes("Synced"),
+    );
     await go("Settings");
     await click("forget");
     await click("cloud");
