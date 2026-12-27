@@ -434,3 +434,178 @@ dialog:has(.fform) .flex {
   cursor: pointer;
   padding: 10px 0;
 }
+
+.money-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  vertical-align: middle;
+  font-size: 13px;
+  font-weight: 650;
+  margin-inline-end: 8px;
+}
+.money-mark svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  padding: 6px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--tone) 78%, #14213c);
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-radius: 9px;
+}
+[data-theme="dark"] .money-mark svg {
+  stroke: color-mix(in srgb, var(--tone) 68%, white);
+}
+.money-donut {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: auto;
+}
+.money-donut > * {
+  grid-area: 1/1;
+}
+.money-donut span {
+  text-align: center;
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.money-donut small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.finance .walletgrid {
+  margin-block: var(--space);
+  align-items: stretch;
+}
+.finance .walletgrid > .fpanel {
+  margin: 0;
+}
+.finance .walletlegend button {
+  border-color: transparent;
+  border-bottom-color: var(--line);
+  padding: 7px 4px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.finance .walletlegend button:hover,
+.money-rank button:hover {
+  background: var(--soft);
+}
+.walletlegend strong {
+  font-variant-numeric: tabular-nums;
+}
+.money-rank {
+  display: grid;
+  gap: 6px;
+}
+.finance .money-rank button {
+  width: 100%;
+  display: grid;
+  gap: 4px 8px;
+  align-items: center;
+  text-align: left;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto;
+  border: 0;
+  white-space: normal;
+  font-weight: 500;
+  font-size: 13px;
+  padding: 9px 5px;
+}
+.money-rank button .money-mark {
+  grid-row: span 2;
+}
+.money-rank button i {
+  grid-column: 2/-1;
+  height: 6px;
+  border-radius: 9px;
+  background: var(--line);
+  overflow: hidden;
+}
+.money-rank b {
+  display: block;
+  background: var(--tone);
+  height: 100%;
+  border-radius: 9px;
+}
+.finance .money-rank small {
+  font-size: 12px;
+  text-align: right;
+  min-width: 46px;
+}
+.money-delta {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+}
+.money-delta.up {
+  color: var(--mint);
+}
+.money-delta.down {
+  color: #ba334e;
+}
+[data-theme="dark"] .money-delta.down {
+  color: #ff93a2;
+}
+.finance .fscroll td:first-child .money-mark {
+  display: flex;
+  margin-bottom: 6px;
+}
+.finance .fshell aside button:has(svg) {
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 620px) {
+  .finance .walletgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finance .money-rank button {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+  }
+  .money-rank button strong {
+    grid-row: 2;
+    grid-column: 2/-1;
+  }
+  .money-rank button i {
+    grid-row: 3;
+  }
+  .walletlegend {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .finance .fshell aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px;
+    max-height: 125px;
+    overscroll-behavior: contain;
+  }
+  .finance .fshell aside button,
+  .finance .fshell aside summary {
+    white-space: normal;
+    padding: 7px;
+    font-size: 13px;
+    line-height: 1.25;
+    min-height: 46px;
+  }
+  .finance .fshell aside details {
+    grid-column: 1/-1;
+  }
+  .finance .fshell aside .money-mark {
+    margin-right: 5px;
+  }
+  .finance .fshell aside svg {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+  }
+}
