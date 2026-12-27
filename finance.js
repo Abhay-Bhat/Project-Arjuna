@@ -102,8 +102,17 @@ const Finance = (() => {
     scheduler,
     channel,
     busy = false;
-  const rows = () => active(doc.rows);
-  const find = (id) => rows().find((r) => r.id === id);
+  // Committed documents are replaced, never mutated in-place by the editor.
+  const indexes = new WeakMap();
+  function liveIndex() {
+    if (!indexes.has(doc)) {
+      const list = active(doc.rows);
+      indexes.set(doc, { list, byId: new Map(list.map((r) => [r.id, r])) });
+    }
+    return indexes.get(doc);
+  }
+  const rows = () => liveIndex().list;
+  const find = (id) => liveIndex().byId.get(id);
   const of = (k) => rows().filter((r) => r.kind === k);
   const sources = [
     [
@@ -228,6 +237,10 @@ const Finance = (() => {
   }
   function revise(row, old) {
     const clean = S.normalize(row);
+    if (row.kind === "Entry" && old && clean.status === "Posted") {
+      if (old.status !== "Posted") clean.postedAt = stamp();
+      else if (old.postedAt) clean.postedAt = old.postedAt;
+    }
     if (old?.balanceAt && row.kind === "Snapshot") clean.balanceAt = old.balanceAt;
     const now = stamp();
     return {
@@ -528,6 +541,7 @@ const Finance = (() => {
     subscription?.unsubscribe();
     subscription = null;
     clearInterval(cloudTimer);
+    totalsCache = null;
     key = prior = doc = null;
     masked = true;
     filter = "";
@@ -743,6 +757,7 @@ const Finance = (() => {
       const choices = rows().filter(
         (r) =>
           S.refs[name].includes(r.kind) &&
+          (!(k === "Entry" && name === "account") || ["Account", "Card"].includes(r.kind)) &&
           r.id !== v.id &&
           (!["lot"].includes(name) || r.action === "Buy"),
       );
@@ -1027,7 +1042,7 @@ const Finance = (() => {
       label: v.label || (k === "Snapshot" ? "Bank balance" : "INR per AED"),
       date: v.date || day(),
       currency: account?.currency || v.currency || doc.settings.base,
-      status: k === "Entry" ? "Posted" : "Reported",
+      status: k === "Entry" ? v.status || "Posted" : "Reported",
       source: "Manual",
       frequency: k === "Budget" ? "Monthly" : undefined,
     };
@@ -1177,7 +1192,7 @@ const Finance = (() => {
   function walletFields() {
     const choices = of("Account")
       .concat(of("Card"))
-      .filter((r) => r.status !== "Closed" || r.retain === "Yes")
+      .filter((r) => r.aggregate !== "Yes" && (r.status !== "Closed" || r.retain === "Yes"))
       .map((r) => [r.id, r.label + " · " + r.currency]);
     return (
       note(
@@ -1216,12 +1231,18 @@ const Finance = (() => {
       pick("to", "Receiving account", [["", "Select…"], ...choices]) +
       input("received", "Amount received in destination currency") +
       "</div>" +
+      '<div id="walletDebt" class="ffields" hidden>' +
+      field("Entry", "counterpart", {}) +
+      "</div>" +
       '<div id="walletHolding" class="ffields" hidden>' +
       field("Entry", "investment", {}) +
       input("quantity", "Units bought or sold") +
       input("disposedCost", "Cost of units sold, if known") +
       "</div>" +
-      "<details><summary>Fees, exchange rate and receipt</summary>" +
+      "<details><summary>Fees, status, references and receipt</summary>" +
+      pick("status", "Status", ["Posted", "Planned"], "Posted") +
+      field("Entry", "external", {}) +
+      field("Entry", "link", {}) +
       input("fee", "Fee in account currency") +
       input("fx", "INR per AED · defaults to dated quote") +
       file("file", "Receipt · image or PDF up to 1 MB", ".pdf,.jpg,.jpeg,.png", false) +
@@ -1230,6 +1251,122 @@ const Finance = (() => {
       pick("frequency", "Repeat", ["Monthly", "Quarterly", "Annual"], "Monthly") +
       input("due", "Next payment date", "", "date") +
       "</div>"
+    );
+  }
+  function transactionImpact(before, after, old, r) {
+    const affected = new Set(
+      [
+        old?.account,
+        old?.to,
+        old?.investment,
+        old?.counterpart,
+        r.account,
+        r.to,
+        r.investment,
+        r.counterpart,
+      ].filter(Boolean),
+    );
+    const lookup = (w) => new Map(w.items.map((i) => [i.a.id, i]));
+    const next = M.worth(after, doc.settings.base, asof, doc.settings.stale);
+    const previous = lookup(before),
+      current = lookup(next);
+    const lines = [...affected].map((id) => {
+      const a = find(id),
+        i = current.get(id),
+        was = previous.get(id);
+      let reason = "";
+      if (!i) reason = "Excluded from this position. Check the start date and account status.";
+      else if (r.status !== "Posted") reason = "Planned only. Any previous posting is reversed.";
+      else if (r.date > asof) reason = "After the current reporting date.";
+      else if (!known(i.native))
+        reason = "Enter a dated statement balance. No opening balance is assumed.";
+      else if (id === r.investment)
+        reason = "Units after posting: " + (known(i.units) ? T(i.units, 4) : "unknown");
+      else if (id !== r.account && id !== r.to && id !== r.counterpart)
+        reason = "Previous link removed";
+      else if (!M.afterStatement(r, i.snap))
+        reason =
+          "Covered by the statement on " +
+          i.snap.date +
+          ". This payment will not be counted twice.";
+      else
+        reason = ["Loan", "Card"].includes(a.kind) ? "Outstanding debt" : "Balance after posting";
+      return [
+        e(a.label),
+        e(amount(was?.native, a.currency)),
+        e(amount(i?.native, a.currency)),
+        e(reason),
+      ];
+    });
+    return panel(
+      "Balance changes through " + asof,
+      table(["Account", "Before", "After", "Effect"], lines) +
+        note(
+          "Known net worth " +
+            amount(before.net) +
+            " → " +
+            amount(next.net) +
+            " · Unallocated " +
+            amount(before.free) +
+            " → " +
+            amount(next.free),
+        ) +
+        (r.flow?.startsWith("Investment ") && !r.investment
+          ? note("Only cash will change. Select a holding and units to update an investment.")
+          : "") +
+        (["Borrowing", "Lending"].includes(r.flow) && !r.counterpart
+          ? note("Only cash changes. Link a loan or receivable to update both sides.")
+          : ""),
+    );
+  }
+  function walletBalances() {
+    const items = stats().w.items.filter((i) => ["Account", "Card"].includes(i.a.kind));
+    if (masked || !items.length) return "";
+    return panel(
+      "Balances through " + asof,
+      '<div class="fund-strip">' +
+        items
+          .map(
+            (i) =>
+              '<button type="button" data-fin="edit" data-key="' +
+              e(i.a.id) +
+              '">' +
+              emblem(i.a.kind, false) +
+              "<span>" +
+              e(i.a.label) +
+              "</span><strong>" +
+              e(amount(i.native, i.a.currency)) +
+              "</strong><small>" +
+              (!known(i.native)
+                ? "Enter a statement balance"
+                : i.a.kind === "Card"
+                  ? known(i.a.limit)
+                    ? "Debt · available " + amount(D(i.a.limit) - i.native, i.a.currency)
+                    : "Outstanding debt"
+                  : "Including posted activity") +
+              "</small></button>",
+          )
+          .join("") +
+        "</div>",
+    );
+  }
+  function duplicateReview() {
+    if (masked) return "";
+    const groups = M.duplicateGroups(rows());
+    if (!groups.length) return "";
+    return (
+      '<details class="finance-tasks"><summary>Possible duplicate payments · ' +
+      groups.length +
+      " groups</summary>" +
+      note(
+        "Same account, date, description, amount and flow. Both count until you review them. Keep separate purchases. Move only a confirmed duplicate to Trash.",
+      ) +
+      tools(
+        ...groups.map((g) =>
+          button("reviewMatches", g[0].date + " · " + g[0].label + " (" + g.length + ")", g[0].id),
+        ),
+      ) +
+      "</details>"
     );
   }
   function txnList(list) {
@@ -1242,9 +1379,18 @@ const Finance = (() => {
             .map((r) => [
               e(r.date),
               e(show(r.label)) + " · " + e(r.flow),
-              e(show(find(r.account)?.label)),
+              e(show(find(r.account)?.label)) +
+                (r.to ? " → " + e(show(find(r.to)?.label)) : "") +
+                (r.investment || r.counterpart
+                  ? " · " + e(show(find(r.investment || r.counterpart)?.label))
+                  : ""),
               masked ? e(show(r.category)) : emblem(r.category || "Uncategorised"),
-              (masked ? "" : emblem(r.flow, false)) + e(amount(D(r.amount), r.currency)),
+              (masked ? "" : emblem(r.flow, false)) +
+                e(amount(D(r.amount), r.currency)) +
+                (r.to && find(r.to)?.currency !== r.currency
+                  ? note("Received " + amount(D(r.received), find(r.to)?.currency))
+                  : "") +
+                (D(r.fee) ? note("Fee " + amount(D(r.fee), r.currency)) : ""),
               tools(
                 button("edit", "Edit", r.id),
                 button("delete", "Delete", r.id),
@@ -1289,14 +1435,13 @@ const Finance = (() => {
       panel(
         "Daily wallet",
         tools(
-          button("quick", "+ Transaction", "Entry", true),
           button("go", "Recurring", "Recurring"),
           button("go", "Reconcile", "Reconciliation"),
           button(
             "closeMonth",
             (doc.settings.closed || []).includes(asof.slice(0, 7)) ? "Reopen month" : "Close month",
           ),
-          button("go", "All records", "Entry"),
+          button("go", "History & imports", "Entry"),
         ) +
           tools(
             pick("range", "Period", ["Day", "Week", "Month", "Quarter", "Year", "Custom"], range),
@@ -1309,6 +1454,8 @@ const Finance = (() => {
               tools(...due.map((r) => button("confirm", show(r.label) + " · " + r.due, r.id)))
             : ""),
       ) +
+      walletBalances() +
+      duplicateReview() +
       tiles(
         tile("Received", amount(s.income)),
         tile("Spent", amount(s.expense)),
@@ -1322,7 +1469,7 @@ const Finance = (() => {
       ) +
       '<div class="walletgrid">' +
       panel(month + " · select a day", cal) +
-      expenses(list) +
+      expenses(s) +
       "</div>" +
       (!masked ? trend() : "") +
       panel("Transactions", txnList(list))
@@ -1498,16 +1645,29 @@ const Finance = (() => {
         "</div></div>",
     );
   }
-  function expenses(list) {
-    return chart(
-      "Spending by category",
-      list
-        .filter((x) => x.flow === "Expense")
-        .map((x) => [
-          x.category || "Uncategorised",
-          M.convert(D(x.amount), x.currency, doc.settings.base, D(x.fx)),
-        ]),
-      "category",
+  function expenses(summary) {
+    const credits = [...summary.categories].filter(([, n]) => n < 0n);
+    return (
+      "<div>" +
+      chart("Net spending by category", [...summary.categories], "category") +
+      (masked
+        ? ""
+        : note(
+            "Includes fees and subtracts refunds by category. Net credits are listed separately.",
+          ) +
+          tools(
+            ...credits.map(([name, n]) =>
+              button("category", name + " · credit " + amount(-n), name),
+            ),
+          ) +
+          (summary.missing
+            ? note(
+                "Partial totals. Add transaction exchange rates for " +
+                  summary.missing +
+                  " missing conversions.",
+              )
+            : "")) +
+      "</div>"
     );
   }
   function trend() {
@@ -1603,7 +1763,9 @@ const Finance = (() => {
                     gain = known(cost) && known(i.native) ? i.native - cost : null;
                   return [
                     (masked ? "" : emblem(a.kind)) +
-                      button("edit", show(a.label), a.id) +
+                      "<strong>" +
+                      e(show(a.label)) +
+                      "</strong>" +
                       note(
                         a.kind +
                           " · " +
@@ -1619,7 +1781,8 @@ const Finance = (() => {
                         ? e(show(a.weight)) + " g"
                         : "—",
                     hasCost ? e(amount(cost, a.currency)) : "—",
-                    button("value", amount(i.native, a.currency), a.id),
+                    button("value", amount(i.native, a.currency), a.id) +
+                      note(i.liquid ? "Free · " + amount(i.free) : eligibility(i)),
                     !hasCost
                       ? "—"
                       : (masked || !known(gain) || gain === 0n
@@ -1636,11 +1799,7 @@ const Finance = (() => {
                     ...["INR", "AED"].map((c) =>
                       e(amount(M.convert(i.native, a.currency, c, w.rate), c)),
                     ),
-                    tools(
-                      button("edit", "Edit", a.id),
-                      button("value", "Update value", a.id),
-                      button("history", "History", a.id),
-                    ),
+                    tools(button("edit", "Edit", a.id), button("history", "History", a.id)),
                   ];
                 }),
               )
@@ -1732,14 +1891,14 @@ const Finance = (() => {
       ? "Start with one account"
       : missing.length
         ? "Check your bank balance"
-        : "What changed today?";
+        : "Manage your plan";
     const hint = !accounts.length
       ? "Already have a private plan? Load it first to avoid adding accounts twice. Otherwise, start with your main bank account."
       : missing.length
         ? "Choose an existing account and copy its balance from your bank app. You can leave this for later."
-        : "Record spending here. Transactions adjust your opening balance. Use a new statement balance to reconcile.";
+        : "Use + Transaction for income, spending and transfers. Use a new statement balance only to reconcile.";
     const { w, s, b } = stats();
-    const choose = (k) => button("quick", caption[k], k, k === next);
+    const choose = (k) => (k === "Entry" ? "" : button("quick", caption[k], k, k === next));
     return (
       panel(
         prompt,
@@ -1881,6 +2040,9 @@ const Finance = (() => {
             "Leave unknown figures blank. Do not enter credentials, full card numbers or government IDs.",
           ) +
             (M.assets.includes(k) ? balanceFields(k, old) : "") +
+            (k === "Entry" && data.recurring
+              ? '<label class="balance-confirm"><input type="checkbox" name="applyFuture"> Also update future payments on this schedule. Earlier payments stay unchanged.</label>'
+              : "") +
             (k === "Snapshot"
               ? note(
                   "Use the total statement amount for this date. For a credit card enter available credit or outstanding debt. A manual total replaces the unit rate for this valuation.",
@@ -1913,6 +2075,26 @@ const Finance = (() => {
         }
         session(token);
         if (k === "Entry") {
+          check(v.flow, "Choose a transaction type.");
+          if (!["Borrowing", "Lending"].includes(v.flow)) v.counterpart = "";
+          const source = find(v.account);
+          check(
+            source && ["Account", "Card"].includes(source.kind) && source.aggregate !== "Yes",
+            "Select a bank account or card, not a summary.",
+          );
+          v.currency = source.currency;
+          if (v.counterpart && v.counterpart !== old?.counterpart) {
+            const linked = find(v.counterpart);
+            check(
+              linked && linked.aggregate !== "Yes" && linked.status !== "Closed",
+              "Select an open loan or receivable, not a summary.",
+            );
+          }
+          if (M.internal.includes(v.flow)) {
+            const dest = find(v.to);
+            check(dest && dest.aggregate !== "Yes", "Choose a receiving account or card.");
+            if (dest.currency === source.currency) v.received = "";
+          }
           if (!v.flow?.startsWith("Investment ")) {
             v.investment = "";
             v.quantity = "";
@@ -1922,7 +2104,13 @@ const Finance = (() => {
             v.to = "";
             v.received = "";
           }
-          if (!old && !v.fx) v.fx = M.latest(of("FX"), v.date)?.rate;
+          if (!v.fx && (!old || old.date !== v.date || old.account !== v.account))
+            v.fx = M.latest(of("FX"), v.date)?.rate;
+          if (v.repeat)
+            check(
+              v.status !== "Planned",
+              "Post this transaction before scheduling the next occurrence.",
+            );
           if (v.repeat)
             check(
               ["Income", "Expense"].includes(v.flow) && v.due && v.due > v.date,
@@ -1974,6 +2162,12 @@ const Finance = (() => {
         )
           record.balanceAt = record.changed;
         const balance = linkedBalance(record, v);
+        const plan = v.applyFuture && record.recurring ? find(record.recurring) : null;
+        if (v.applyFuture)
+          check(
+            plan && plan.id === data.recurring && ["Income", "Expense"].includes(record.flow),
+            "Keep the original recurring payment link and use income or expense.",
+          );
         const schedule = v.repeat
           ? revise({
               ...record,
@@ -1993,6 +2187,22 @@ const Finance = (() => {
             d.rows.push(balance);
           }
           if (schedule) d.rows.push(schedule);
+          if (plan) {
+            const revised = { ...plan };
+            for (const field of [
+              "account",
+              "amount",
+              "currency",
+              "flow",
+              "label",
+              "category",
+              "subcategory",
+              "merchant",
+              "method",
+            ])
+              revised[field] = record[field];
+            d.rows = d.rows.map((x) => (x.id === plan.id ? revise(revised, x) : x));
+          }
           if (
             !old &&
             record.kind === "Entry" &&
@@ -2038,9 +2248,16 @@ const Finance = (() => {
         const trial = structuredClone(doc);
         update(trial);
         preflight(trial.rows);
+        const possible =
+          k === "Entry" &&
+          M.duplicateGroups(trial.rows).some((g) => g.some((r) => r.id === record.id)) &&
+          (!old ||
+            old.status !== record.status ||
+            M.duplicateGroups(rows()).every((g) => !g.some((r) => r.id === record.id)));
         const commit = () => change((old ? "Revise " : "Add ") + k, update);
         if (
           old ||
+          k === "Entry" ||
           balance ||
           (k === "Snapshot" && !quick) ||
           record.status === "Approved" ||
@@ -2053,6 +2270,19 @@ const Finance = (() => {
             note(
               "This affects only your private records. No payment, booking or study change is sent.",
             ) +
+              (plan
+                ? note(
+                    "Future payments will use " +
+                      amount(D(record.amount), record.currency) +
+                      " from " +
+                      find(record.account).label +
+                      ".",
+                  )
+                : "") +
+              (possible
+                ? '<label class="balance-confirm"><input type="checkbox" required name="distinct"><span>Possible duplicate. I verified this is a separate payment and want to count both.</span></label>'
+                : "") +
+              (k === "Entry" ? transactionImpact(stats().w, trial.rows, old, record) : "") +
               (balance
                 ? note(
                     "Save statement balance · " +
@@ -2094,10 +2324,19 @@ const Finance = (() => {
         f.elements.balanceValue.disabled = f.elements.useContribution.checked;
       };
     }
+    if (!quick && k === "Entry") {
+      const f = q(".fform", dialog);
+      f.elements.account.onchange = () => {
+        const account = find(f.elements.account.value);
+        if (account) f.elements.currency.value = account.currency;
+      };
+      f.elements.currency.disabled = true;
+    }
     if (quick && k === "Entry") {
       const f = q(".fform", dialog);
       f.elements.flow.onchange = () => {
         q("#walletTo").hidden = !M.internal.includes(f.elements.flow.value);
+        q("#walletDebt").hidden = !["Lending", "Borrowing"].includes(f.elements.flow.value);
         q("#walletHolding").hidden = !f.elements.flow.value.startsWith("Investment ");
       };
       f.elements.repeat.onchange = () => (q("#walletRepeat").hidden = !f.elements.repeat.checked);
@@ -2110,7 +2349,15 @@ const Finance = (() => {
     const all = of(k),
       list = all
         .filter((r) =>
-          (r.label + " " + r.status + " " + r.date).toLowerCase().includes(filter.toLowerCase()),
+          [
+            r.label,
+            r.status,
+            r.date,
+            ...Object.keys(S.refs).map((field) => r[field] && find(r[field])?.label),
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(filter.toLowerCase()),
         )
         .sort((a, b) =>
           sort === "Label"
@@ -2123,18 +2370,24 @@ const Finance = (() => {
     const slice = list.slice(pageNo * 15, pageNo * 15 + 15);
     return panel(
       sectionName(k) + " · " + all.length,
-      (help[k]
-        ? note(help[k]) +
-          (masked
-            ? tools(button("mask", "Reveal to add records"))
-            : tools(
-                ["Entry", "Snapshot"].includes(k) && !bankAccounts().length
-                  ? button("quick", "Add a bank account first", "Account", true)
-                  : button("quick", "Quick add", k, true),
-              ))
-        : note(sectionHelp[k])) +
+      (k === "Entry"
+        ? note(
+            "Manage the original wallet records here. Planned transactions do not change balances.",
+          )
+        : help[k]
+          ? note(help[k]) +
+            (masked
+              ? tools(button("mask", "Reveal to add records"))
+              : tools(
+                  ["Entry", "Snapshot"].includes(k) && !bankAccounts().length
+                    ? button("quick", "Add a bank account first", "Account", true)
+                    : button("quick", "Quick add", k, true),
+                ))
+          : note(sectionHelp[k])) +
         tools(
-          button("add", help[k] ? "Full form" : "Add " + k, k, !help[k]),
+          k === "Entry"
+            ? button("go", "Daily wallet", "Wallet")
+            : button("add", help[k] ? "Full form" : "Add " + k, k, !help[k]),
           button("import", "Import table", k),
           button("batch", "Import history"),
           button("bulk", "Delete selected"),
@@ -2148,7 +2401,9 @@ const Finance = (() => {
               ["Select", "Record", "As of", "Status", "Details", "Actions"],
               slice.map((r) => [
                 '<input type="checkbox" aria-label="Select record" data-row="' + e(r.id) + '">',
-                "<span>" + e(show(r.label)) + "</span>" +
+                "<span>" +
+                  e(show(k === "Snapshot" ? find(r.account)?.label || r.label : r.label)) +
+                  "</span>" +
                   (positions
                     ? note(
                         positions.has(r.id)
@@ -2158,19 +2413,22 @@ const Finance = (() => {
                     : ""),
                 e(r.date),
                 e(r.status),
-                e(
-                  show(
-                    S.keys(k)
-                      .filter(
-                        (x) => !["label", "date", "status", "source", "notes"].includes(x) && r[x],
-                      )
-                      .slice(0, 3)
-                      .map((x) => S.title(k, x) + " " + (find(r[x])?.label || r[x]))
-                      .join(" · ") || "Unknown",
-                  ),
-                ) +
-                  " " +
-                  e(r.currency),
+                k === "Snapshot"
+                  ? e(amount(D(r.amount), r.currency)) + note("Statement value")
+                  : e(
+                      show(
+                        S.keys(k)
+                          .filter(
+                            (x) =>
+                              !["label", "date", "status", "source", "notes"].includes(x) && r[x],
+                          )
+                          .slice(0, 3)
+                          .map((x) => S.title(k, x) + " " + (find(r[x])?.label || r[x]))
+                          .join(" · ") || "Unknown",
+                      ),
+                    ) +
+                    " " +
+                    e(r.currency),
                 tools(
                   button("edit", "Open", r.id),
                   button("delete", "Delete", r.id),
@@ -2378,12 +2636,23 @@ const Finance = (() => {
       .toISOString()
       .slice(0, 10);
   }
+  let totalsCache;
   function stats() {
     const base = doc.settings.base,
-      w = M.worth(rows(), base, asof, doc.settings.stale),
+      start = horizon();
+    if (
+      totalsCache?.doc === doc &&
+      totalsCache.asof === asof &&
+      totalsCache.start === start &&
+      totalsCache.base === base
+    )
+      return totalsCache.value;
+    const w = M.worth(rows(), base, asof, doc.settings.stale),
       s = M.savings(rows(), base, horizon(), asof),
       b = M.budget(rows(), base, w.rate);
-    return { base, w, s, b };
+    const value = { base, w, s, b };
+    totalsCache = { doc, asof, start, base, value };
+    return value;
   }
   function warnings() {
     const alerts = [];
@@ -2580,30 +2849,23 @@ const Finance = (() => {
         ),
       ) +
       (withTasks ? actionItems(w) : "") +
-      panel(
-        "Position by instrument",
-        note(
-          "Balances roll forward from the last statement. Enter available credit or positive debt for a card. Available credit takes priority.",
-        ) +
-          (w.items.length
-            ? table(
-                ["Instrument", "Native value", "As of", "Value · " + base, "Liquidity"],
-                w.items.map((i) => [
-                  button("edit", show(i.a.label), i.a.id),
-                  e(amount(i.native, i.a.currency)),
-                  e(i.snap?.date || "Missing") + (i.stale ? " · stale" : ""),
-                  e(amount(i.amount)),
-                  i.liquid ? e(amount(i.free)) : e(eligibility(i)),
-                ]),
-              )
-            : note("Add accounts and dated snapshots to calculate your position.")),
-      )
+      (tab === "Assets" ? "" : tools(button("go", "View current holdings", "Assets")))
     );
   }
   function flows() {
     const { b, s } = stats();
+    const actual = M.savings(rows(), doc.settings.base, asof.slice(0, 7) + "-01", asof);
+    const remaining =
+      known(b.expense) && known(actual.expense) && !actual.missing
+        ? b.expense - actual.expense
+        : null;
     return (
       tiles(
+        tile(
+          "Monthly budget left",
+          amount(remaining),
+          "Planned expenses less posted spending, net of refunds and fees",
+        ),
         tile("Planned monthly income", amount(b.income)),
         tile("Planned monthly outflow", amount(b.expense), "Annual funds divided by 12"),
         tile("Planned surplus", amount(b.surplus)),
@@ -3283,6 +3545,7 @@ const Finance = (() => {
       menu("Plan", "Planning & goals") +
       menu("Guide", "Section guide") +
       Object.entries(simpleNames)
+        .filter(([k]) => k !== "Entry" || !key.who)
         .map(([k, label]) => menu(k, label))
         .join("") +
       menu("Reports") +
@@ -3434,11 +3697,20 @@ const Finance = (() => {
         ),
       );
     }
+    if (a === "reviewMatches") {
+      const group = M.duplicateGroups(rows()).find((g) => g.some((r) => r.id === v));
+      if (group && !masked) return modal("Compare possible duplicates", txnList(group));
+      return;
+    }
     if (a === "category")
       return modal(
         v,
         txnList(
-          inPeriod().filter((r) => r.flow === "Expense" && (r.category || "Uncategorised") === v),
+          inPeriod().filter((r) =>
+            M.cashLegs(r, doc.settings.base).some(
+              (leg) => leg.type === "Expense" && leg.category === v && known(leg.value),
+            ),
+          ),
         ),
       );
     if (a === "day" || a === "month" || a === "today") {

@@ -40,7 +40,7 @@ const FinanceSchema = (() => {
     Dependency: "account dependency relationship verified",
     Snapshot: "account amount unitPrice available interestCredit override",
     Entry:
-      "account flow amount to received fee fx external category subcategory merchant method recurring investment quantity disposedCost link",
+      "account flow amount to received fee fx external category subcategory merchant method recurring investment counterpart quantity disposedCost link",
     Budget: "flow amount frequency category domain essential",
     Recurring: "flow account amount frequency due category subcategory merchant method",
     Reconciliation: "account start opening closing",
@@ -125,6 +125,7 @@ const FinanceSchema = (() => {
   const dates = "date start due exit expiry maturity verified effective checked".split(" ");
   const refs = {
     investment: ["Equity", "Fund", "International"],
+    counterpart: ["Loan", "Other asset"],
     recurring: ["Recurring"],
     account: Money.assets,
     to: ["Account", "Card"],
@@ -199,6 +200,7 @@ const FinanceSchema = (() => {
     ruleFactor: "Confirmed gratuity multiplier per year",
     cycle: "Statement cycle",
     account: "Instrument",
+    counterpart: "Linked loan (borrowing) or receivable (lending)",
     due: "Deadline",
     checked: "Source checked",
     fy: "India FY starting year",
