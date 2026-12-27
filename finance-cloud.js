@@ -68,15 +68,40 @@ const PrivateSync = (() => {
     );
     const k = { who, key: await unwrap(secret), tag };
     const doc = await decode(k, record);
-    if (rescue) {
-      requireOk(password?.length >= 12, "Use at least 12 characters.");
-      const salt = V.b64(V.bytes(16));
-      k.reset = {
-        salt,
-        login: await V.seal(await V.derive(password, salt), secret, tag + ":login"),
-      };
-    }
     return { k, doc };
+  }
+  // Never persist the recovery secret, password, session or decrypted document.
+  // A stored CryptoKey is usable only after the server returns this owner's envelope.
+  async function browserKey(who, record, operation = "read", key) {
+    const id = who.id + "|" + aad(who, record.current);
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("arjuna-finance-device-v1", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("keys");
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => resolve(req.result);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("keys", operation === "read" ? "readonly" : "readwrite");
+        const store = tx.objectStore("keys");
+        const request =
+          operation === "save"
+            ? store.put({ key, login: record.current.login?.body }, id)
+            : operation === "forget"
+              ? store.delete(id)
+              : store.get(id);
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+  async function remembered(who, record) {
+    const item = await browserKey(who, record);
+    if (!item?.key || item.login !== record.current.login?.body) return null;
+    const k = { who, key: item.key, tag: aad(who, record.current), trusted: true };
+    return { k, doc: await decode(k, record) };
   }
   const decode = (k, r) => V.open(k.key, r.current.box, k.tag + ":" + r.version);
   function merge(base, local, remote) {
@@ -115,7 +140,7 @@ const PrivateSync = (() => {
       const revision = record.version + 1;
       const envelope = {
         ...record.current,
-        ...k.reset,
+
         box: await V.seal(k.key, next, k.tag + ":" + revision),
       };
       requireOk(
@@ -134,7 +159,6 @@ const PrivateSync = (() => {
         .select("revision");
       requireOk(!error, "Cloud save failed. Check your connection and try again.");
       if (data?.length === 1) {
-        delete k.reset;
         return {
           record: { version: revision, current: envelope, copies: [], last: Date.now() },
           doc: next,
@@ -142,7 +166,7 @@ const PrivateSync = (() => {
       }
       record = await read(k.who);
       requireOk(
-        !k.reset && same(record.current.login, previous.current.login),
+        record.current.login?.body === previous.current.login?.body,
         "Vault credentials changed. Unlock again.",
       );
       const remote = await decode(k, record);
@@ -154,6 +178,6 @@ const PrivateSync = (() => {
     }
     throw Error("Vault busy. Retry after the other device finishes.");
   }
-  return { connect, read, unlock, decode, save, merge, digest };
+  return { connect, read, unlock, decode, save, merge, digest, browserKey, remembered };
 })();
 if (typeof module !== "undefined") module.exports = PrivateSync;
