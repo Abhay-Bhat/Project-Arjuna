@@ -1,0 +1,78 @@
+const assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  crypto = require("node:crypto");
+const { PGlite } = require("@electric-sql/pglite");
+const M = require("../finance-model"),
+  D = M.decimal;
+global.FinanceVault = require("../finance-vault");
+const sync = require("../finance-cloud");
+const date = "2030-01-01",
+  currency = "AED";
+const make = (id, kind, values) => ({ id, kind, label: id, date, currency, ...values });
+const rows = [
+  make("a", "Account", { status: "Closed", retain: "Yes" }),
+  make("b", "Card", { limit: "100" }),
+  make("s", "Snapshot", { account: "a", amount: "100" }),
+  make("c", "Snapshot", { account: "b", available: "90" }),
+];
+const entry = (id, account, flow, amount, to) =>
+  make(id, "Entry", { status: "Posted", date: "2030-01-03", flow, account, amount, to });
+const asof = "2030-01-03";
+assert.equal(M.worth(rows, currency, date).net, D(90));
+rows.push(entry("x", "b", "Expense", "5"), entry("y", "a", "Card repayment", "10", "b"));
+assert.equal(M.worth(rows, currency, asof).net, D(85));
+assert.equal(M.savings(rows, currency, date, asof).saved, -D(5));
+rows.push(entry("z", "b", "Refund", "3"));
+assert.equal(M.worth(rows, currency, asof).net, D(88));
+assert.equal(M.savings(rows, currency, date, asof).saved, -D(2));
+const base = { rows, audit: [] };
+const local = structuredClone(base),
+  remote = structuredClone(base);
+local.rows[0].label = "mine";
+remote.rows[1].label = "theirs";
+const merged = sync.merge(base, local, remote);
+assert.equal(merged.conflicts.length, 0);
+assert.equal(merged.result.rows[1].label, "theirs");
+remote.rows[0].label = "other";
+assert.equal(sync.merge(base, local, remote).conflicts.length, 1);
+(async () => {
+  const db = new PGlite(),
+    owner = crypto.randomUUID(),
+    other = crypto.randomUUID();
+  const email = "test@example.invalid",
+    digest = await sync.digest(email);
+  await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+ create function auth.uid() returns uuid language sql as 'select current_setting(''app.uid'')::uuid';
+ create function auth.jwt() returns jsonb language sql as 'select jsonb_build_object(''email'',current_setting(''app.email''))';
+ grant usage on schema auth to authenticated;
+ insert into auth.users values ('${owner}','${email}',now()),('${other}','other@example.invalid',now());`);
+  await db.exec(fs.readFileSync("finance-cloud.sql", "utf8"));
+  await db.exec(
+    `insert into finance_vaults(owner,email_digest,envelope) values ('${owner}','${digest}','{"tag":"sample","rescue":{},"box":{}}');set role anon;`,
+  );
+  await assert.rejects(db.exec("select * from finance_vaults"));
+  const login = (id, name) =>
+    db.exec(`reset role;set role authenticated;set app.uid='${id}';set app.email='${name}'`);
+  const read = async () => (await db.query("select revision from finance_vaults")).rows;
+  await login(other, email);
+  assert.deepEqual(await read(), []);
+  await login(owner, "other@example.invalid");
+  assert.deepEqual(await read(), []);
+  await login(owner, email);
+  assert.equal((await read())[0].revision, 1);
+  await assert.rejects(db.exec("delete from finance_vaults"));
+  await assert.rejects(db.exec("update finance_vaults set revision=3"));
+  await db.exec("update finance_vaults set revision=2 where revision=1");
+  assert.equal(
+    (await db.query("update finance_vaults set revision=2 where revision=1 returning revision"))
+      .rows.length,
+    0,
+  );
+  await db.close();
+  console.log(
+    "Wallet calculations, conflict detection, owner restrictions and stale write protection passed",
+  );
+})().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

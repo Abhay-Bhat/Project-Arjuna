@@ -242,6 +242,226 @@ const Finance = (() => {
         : [],
     };
   }
+  let subscription,
+    cloudTimer,
+    refreshing = false;
+  async function openPrivate() {
+    const token = epoch;
+    if (!localStorage.getItem(authKey))
+      return modal(
+        "Sign in first",
+        note("Sign in to your verified account on Home, then come back to Finance.") +
+          '<a href="./index.html">Open Home</a>',
+      );
+    notify("Checking the signed-in account…");
+    const conn = await PrivateSync.connect(() => {
+      if (epoch === token) lock();
+    });
+    if (token !== epoch || key) {
+      conn.subscription.unsubscribe();
+      return;
+    }
+    subscription?.unsubscribe();
+    subscription = conn.subscription;
+    const { record, who } = conn;
+    function login(recover) {
+      form(
+        recover ? "Set a Finance password" : "Unlock private wallet",
+        note(
+          recover
+            ? "Select your offline recovery key. Choose a separate Finance password of at least 12 characters. Keep the key offline for recovery."
+            : "Your study account is verified. Enter your separate Finance password.",
+        ) +
+          (recover ? file("rescue", "Offline key", ".key") : "") +
+          input(
+            "secret",
+            recover ? "New Finance password" : "Finance password",
+            "",
+            "password",
+            'required minlength="12" autocomplete="off"',
+          ) +
+          (recover
+            ? input(
+                "again",
+                "Confirm password",
+                "",
+                "password",
+                'required minlength="12" autocomplete="off"',
+              )
+            : '<button type="button" id="resetWallet">Use recovery key</button>'),
+        async (v) => {
+          if (recover)
+            check(v.again === v.secret && v.rescue.size < 128, "Check the passwords and key file.");
+          const { k, doc: value } = await PrivateSync.unlock(
+            who,
+            record,
+            v.secret,
+            recover ? (await v.rescue.text()).trim() : null,
+          );
+          session(token);
+          preflight(value.rows);
+          let saved = record;
+          if (recover) {
+            const next = structuredClone(value);
+            next.audit.push({
+              at: stamp(),
+              id: uuid(),
+              action: "Finance password set",
+              version: record.version + 1,
+            });
+            const out = await PrivateSync.save(
+              k,
+              record,
+              value,
+              next,
+              (items, b, a) => {
+                preflight(items);
+                checkClosed(b, a);
+              },
+              () => session(token),
+            );
+            saved = out.record;
+            value.audit = next.audit;
+          }
+          session(token);
+          start(k, saved, value);
+        },
+        recover ? "Save and unlock" : "Unlock",
+      );
+      if (!recover) q("#resetWallet").onclick = () => login(true);
+    }
+    login(!record.current.login);
+  }
+  async function syncRead() {
+    if (!key?.who || busy || dialog.open || refreshing || document.hidden) return;
+    const token = epoch,
+      k = key,
+      version = prior.version;
+    refreshing = true;
+    try {
+      const remote = await PrivateSync.read(k.who);
+      if (
+        token !== epoch ||
+        busy ||
+        dialog.open ||
+        version !== prior.version ||
+        remote.version <= version
+      )
+        return;
+      if (remote.current.login.body !== prior.current.login.body) {
+        lock();
+        return;
+      }
+      const fresh = await PrivateSync.decode(k, remote);
+      if (token !== epoch || busy || dialog.open || version !== prior.version) return;
+      preflight(fresh.rows);
+      doc = fresh;
+      prior = remote;
+      render();
+    } finally {
+      refreshing = false;
+    }
+  }
+  async function cloudSave(next, token, base = doc, ref = prior) {
+    const out = await PrivateSync.save(
+      key,
+      ref,
+      base,
+      next,
+      (items, b, a) => {
+        preflight(items);
+        checkClosed(b, a);
+      },
+      () => session(token),
+    );
+    session(token);
+    if (out.conflicts) {
+      const explain = (x) =>
+        !x
+          ? "Removed"
+          : masked
+            ? "Masked"
+            : JSON.stringify(x, (n, v) =>
+                ["history", "attachment", "seed"].includes(n) ? undefined : v,
+              );
+      form(
+        "Edits on another device",
+        note(
+          "Review both versions. Choose which one to keep for each conflict. Closing discards the unsaved edit.",
+        ) +
+          out.conflicts
+            .map(({ ours, theirs }, i) =>
+              panel(
+                "Conflict " + (i + 1),
+                note("This device · " + explain(ours)) +
+                  note("Saved · " + explain(theirs)) +
+                  pick(
+                    "choice" + i,
+                    "Keep",
+                    [
+                      ["", "Choose…"],
+                      ["mine", "This device"],
+                      ["remote", "Saved version"],
+                    ],
+                    "",
+                    true,
+                  ),
+              ),
+            )
+            .join(""),
+        async (v) => {
+          const merged = structuredClone(out.result);
+          out.conflicts.forEach(({ id, field, ours, theirs }, i) => {
+            if (v["choice" + i] !== "mine") return;
+            if (field) merged[field] = ours;
+            else {
+              merged.rows = merged.rows.filter((r) => r.id !== id);
+              if (ours)
+                merged.rows.push(
+                  theirs
+                    ? {
+                        ...ours,
+                        version: theirs.version + 1,
+                        history: [
+                          ...(ours.history || []),
+                          { ...theirs, history: undefined, attachment: undefined },
+                        ],
+                      }
+                    : ours,
+                );
+            }
+          });
+          preflight(merged.rows);
+          checkClosed(out.remote, merged);
+          merged.audit.push({
+            at: stamp(),
+            id: uuid(),
+            action: "Conflict reviewed",
+            version: out.record.version + 1,
+          });
+          await cloudSave(merged, token, out.remote, out.record);
+        },
+        "Save choices",
+      );
+      return;
+    }
+    doc = out.doc;
+    prior = out.record;
+    render();
+    notify("Encrypted and synced");
+  }
+  function checkClosed(before, after) {
+    for (const month of before.settings.closed || []) {
+      const frozen = (d) =>
+        d.rows
+          .filter((r) => r.kind === "Entry" && r.date.startsWith(month))
+          .sort((a, b) => a.id.localeCompare(b.id));
+      check(
+        JSON.stringify(frozen(before)) === JSON.stringify(frozen(after)),
+        "Reopen " + month + " in Daily wallet before changing its transactions.",
+      );
+    }
+  }
   async function change(action, fn, options = {}) {
     check(key && doc && !busy, "Finish the current save first.");
     busy = true;
@@ -249,8 +469,10 @@ const Finance = (() => {
     try {
       const next = structuredClone(doc);
       fn(next);
+      checkClosed(doc, next);
       preflight(next.rows);
       next.audit.push({ id: uuid(), at: stamp(), action, version: prior.version + 1 });
+      if (key.who) return await cloudSave(next, generation);
       const saved = await V.commit(key, next, prior, options);
       if (epoch !== generation) return;
       prior = saved;
@@ -264,11 +486,18 @@ const Finance = (() => {
   }
   function lock() {
     epoch++;
+    subscription?.unsubscribe();
+    subscription = null;
+    clearInterval(cloudTimer);
     key = prior = doc = null;
     masked = true;
     filter = "";
     pageNo = 0;
     tab = "Summary";
+    region = "All";
+    range = "Month";
+    fromDate = "";
+    quoteMessage = "";
     clearTimeout(timer);
     clearInterval(scheduler);
     dialog.close();
@@ -298,6 +527,17 @@ const Finance = (() => {
         /* In-app inbox remains available. */
       }
     }
+    if (k.who) {
+      cloudTimer = setInterval(
+        () =>
+          syncRead().catch(() => {
+            if (key?.who) notify("Cloud unavailable. Reconnect before saving.");
+          }),
+        20000,
+      );
+      render();
+      return;
+    }
     scheduler = setInterval(() => {
       if (doc?.settings.daily && Date.now() - prior.last >= 86400000 && !busy)
         change("Scheduled backup", () => {}, { snapshot: true }).catch(fail);
@@ -324,6 +564,9 @@ const Finance = (() => {
     check(token === epoch, "Session expired.");
   }
   function authenticate(mode) {
+    if (subscription) {
+      lock();
+    }
     check(!configured || state.account, "Sign in before opening a vault.");
     const token = epoch;
     form(
@@ -442,6 +685,13 @@ const Finance = (() => {
   function field(k, name, v) {
     const label = S.title(k, name),
       x = v[name] ?? "";
+    if (k === "Entry" && ["category", "subcategory", "method"].includes(name))
+      return suggest(
+        name,
+        label,
+        name === "category" ? categories : name === "subcategory" ? subcategories : [],
+        x,
+      );
     if (name === "currency") return pick(name, label, ["AED", "INR"], x || doc.settings.base);
     if (name === "status") return pick(name, label, S.stat(k), x);
     if (name === "date") return input(name, "As of / event date", x || day(), "date", "required");
@@ -652,6 +902,7 @@ const Finance = (() => {
   const bankAccounts = () => of("Account").filter((r) => r.status !== "Closed" && r.currency);
   function quickFields(k) {
     const accounts = bankAccounts();
+    if (k === "Entry") return walletFields();
     const onAccount = ["Snapshot", "Entry"].includes(k);
     const parts = [];
     if (onAccount)
@@ -722,7 +973,8 @@ const Finance = (() => {
     return note(help[k]) + '<div class="ffields">' + parts.join("") + "</div>";
   }
   function quickRecord(k, v) {
-    const account = bankAccounts().find((a) => a.id === v.account);
+    const account =
+      k === "Entry" ? find(v.account) : bankAccounts().find((a) => a.id === v.account);
     if (k === "Entry" || k === "Snapshot") check(account, "Choose an active bank account.");
     if (k === "Budget" || k === "Entry")
       check(D(v.amount) > 0n, "Enter a positive amount. Choose the direction above.");
@@ -737,6 +989,541 @@ const Finance = (() => {
       frequency: k === "Budget" ? "Monthly" : undefined,
     };
   }
+  let range = "Month",
+    fromDate = "",
+    region = "All",
+    selectedCategory = "",
+    quoteMessage = "";
+  const shift = (date, n) => new Date(Date.parse(date) + n * 86400000).toISOString().slice(0, 10);
+  function windowStart() {
+    if (range === "Custom") return fromDate && fromDate <= asof ? fromDate : asof;
+    if (range === "Day") return asof;
+    if (range === "Week") return shift(asof, -((new Date(asof).getUTCDay() + 6) % 7));
+    if (range === "Year") return asof.slice(0, 4) + "-01-01";
+    if (range === "Quarter")
+      return (
+        asof.slice(0, 5) +
+        String(1 + 3 * Math.floor((+asof.slice(5, 7) - 1) / 3)).padStart(2, "0") +
+        "-01"
+      );
+    return asof.slice(0, 7) + "-01";
+  }
+  const categories = [
+    "Shopping",
+    "Daily expenses",
+    "Recurring bills",
+    "Healthcare",
+    "Family",
+    "Education",
+    "Travel",
+    "Lifestyle",
+    "Financial charges",
+    "Miscellaneous",
+  ];
+  const subcategories = [
+    "Clothing",
+    "Electronics",
+    "Online purchases",
+    "Groceries",
+    "Food",
+    "Transport",
+    "Fuel",
+    "Personal care",
+    "Rent",
+    "Electricity",
+    "Internet",
+    "Mobile",
+    "Subscriptions",
+    "Medicines",
+    "Consultations",
+    "Family support",
+    "Gifts",
+    "Courses",
+    "Flights",
+    "Dining",
+    "Fees",
+  ];
+  function suggest(name, label, options, value = "") {
+    const list = [
+      ...new Set([
+        ...options,
+        ...of("Entry")
+          .map((r) => r[name])
+          .filter(Boolean),
+      ]),
+    ];
+    return (
+      input(name, label, value, "text", 'list="wallet-' + name + '" maxlength="120"') +
+      '<datalist id="wallet-' +
+      name +
+      '">' +
+      list.map((x) => '<option value="' + e(x) + '"></option>').join("") +
+      "</datalist>"
+    );
+  }
+  let loadingQuotes = false;
+  async function updateQuotes(manual = false) {
+    if (!key || loadingQuotes || dialog.open || busy || masked) return;
+    const token = epoch;
+    loadingQuotes = true;
+    try {
+      const assets = rows().filter(
+        (a) => ["Fund", "Equity", "Gold"].includes(a.kind) && a.status !== "Closed",
+      );
+      const asAt = day();
+      if (manual) notify("Checking public quotes…");
+      const { fx, quotes } = await FinanceQuotes.read(assets, asAt);
+      if (token !== epoch || busy || dialog.open || masked) return;
+      const updates = [];
+      function propose(kind, account, date, label, source, currency, fields) {
+        const old = of(kind).find((r) => r.date === date && (r.account || null) === account);
+        if (old && (!old.source.startsWith("Market · ") || old.override === "Yes")) return;
+        if (old && Object.entries(fields).every(([k, v]) => old[k] === v)) return;
+        updates.push(
+          revise(
+            {
+              kind,
+              date,
+              account,
+              label,
+              source: "Market · " + source,
+              currency,
+              status: "Reported",
+              override: "No",
+              ...fields,
+            },
+            old,
+          ),
+        );
+      }
+      if (fx)
+        propose("FX", null, fx.date, "INR per AED", fx.source, "AED", {
+          rate: Number(fx.rate).toFixed(8),
+        });
+      for (const point of quotes) {
+        const a = find(point.id);
+        if (!a || point.date < a.date || a.version !== assets.find((x) => x.id === a.id)?.version)
+          continue;
+        const units = a.kind === "Gold" ? D(a.weight) : M.holdingAt(rows(), a, point.date).units;
+        const fine =
+          a.kind !== "Gold" ? M.unit : (D(a.purity) ?? (a.karat ? M.div(D(a.karat), 24n) : null));
+        if (!units || !fine || fine > M.unit) continue;
+        const price = D(point.price);
+        propose("Snapshot", a.id, point.date, a.label, point.source, a.currency, {
+          amount: T(M.mul(M.mul(units, fine), price)),
+          unitPrice: point.price,
+        });
+      }
+      quoteMessage =
+        (fx ? "FX · " + fx.source + " · " + fx.date : "FX unavailable") +
+        ". " +
+        quotes.length +
+        " of " +
+        assets.length +
+        " prices received. Manual values win for the same date. Missing quotes keep the last value.";
+      if (updates.length)
+        await change("Refresh public market quotes", (d) => {
+          d.rows = d.rows.filter((r) => !updates.some((u) => u.id === r.id)).concat(updates);
+        });
+      else if (manual) render();
+      if (manual) notify(quoteMessage);
+    } finally {
+      loadingQuotes = false;
+    }
+  }
+  function walletFields() {
+    const choices = of("Account")
+      .concat(of("Card"))
+      .filter((r) => r.status !== "Closed" || r.retain === "Yes")
+      .map((r) => [r.id, r.label + " · " + r.currency]);
+    return (
+      note(
+        "Use a positive amount. Card purchases increase debt. Repayments are transfers. Enter both amounts for cross-currency transfers.",
+      ) +
+      '<div class="ffields">' +
+      pick(
+        "flow",
+        "Transaction type",
+        [
+          ["", "Select…"],
+          ...S.choices.flow.map((x) => [
+            x,
+            x === "Expense" ? "Expense · paid" : x === "Income" ? "Income · received" : x,
+          ]),
+        ],
+        "",
+        true,
+      ) +
+      pick(
+        "account",
+        "Account or card",
+        [["", "Select…"], ...choices],
+        choices.length === 1 ? choices[0][0] : "",
+        true,
+      ) +
+      input("label", "Description", "", "text", "required") +
+      input("amount", "Amount", "", "text", 'required inputmode="decimal"') +
+      input("date", "Date", day(), "date", "required") +
+      suggest("category", "Category", categories) +
+      suggest("subcategory", "Subcategory", subcategories) +
+      input("merchant", "Merchant") +
+      suggest("method", "Payment method", ["Cash", "Card", "Bank transfer", "UPI"]) +
+      input("notes", "Notes") +
+      '</div><div id="walletTo" class="ffields" hidden>' +
+      pick("to", "Receiving account", [["", "Select…"], ...choices]) +
+      input("received", "Amount received in destination currency") +
+      "</div>" +
+      '<div id="walletHolding" class="ffields" hidden>' +
+      field("Entry", "investment", {}) +
+      input("quantity", "Units bought or sold") +
+      input("disposedCost", "Cost of units sold, if known") +
+      "</div>" +
+      "<details><summary>Fees, exchange rate and receipt</summary>" +
+      input("fee", "Fee in account currency") +
+      input("fx", "INR per AED · defaults to dated quote") +
+      file("file", "Receipt · image or PDF up to 1 MB", ".pdf,.jpg,.jpeg,.png", false) +
+      "</details>" +
+      '<label><input name="repeat" type="checkbox"> Repeat with my confirmation</label><div id="walletRepeat" class="ffields" hidden>' +
+      pick("frequency", "Repeat", ["Monthly", "Quarterly", "Annual"], "Monthly") +
+      input("due", "Next payment date", "", "date") +
+      "</div>"
+    );
+  }
+  function txnList(list) {
+    return list.length
+      ? table(
+          ["Date", "Details", "Account", "Category", "Amount", "Actions"],
+          list
+            .slice()
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map((r) => [
+              e(r.date),
+              e(show(r.label)) + " · " + e(r.flow),
+              e(show(find(r.account)?.label)),
+              e(show(r.category)),
+              e(amount(D(r.amount), r.currency)),
+              tools(
+                button("edit", "Edit", r.id),
+                button("delete", "Delete", r.id),
+                r.attachment ? button("attachment", "Receipt", r.id) : "",
+              ),
+            ]),
+        )
+      : note("No transactions for this period.");
+  }
+  const inPeriod = () =>
+    of("Entry").filter((r) => r.status === "Posted" && r.date >= windowStart() && r.date <= asof);
+  function wallet() {
+    const start = windowStart(),
+      length = 1 + (Date.parse(asof) - Date.parse(start)) / dayMs;
+    const base = doc.settings.base,
+      s = M.savings(rows(), base, start, asof),
+      prev = M.savings(rows(), base, shift(start, -length), shift(start, -1));
+    const month = asof.slice(0, 7),
+      end = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
+    const list = inPeriod(),
+      counts = {};
+    for (const r of of("Entry"))
+      if (r.status === "Posted") counts[r.date] = (counts[r.date] || 0) + 1;
+    const cal =
+      '<div class="walletcal">' +
+      ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((n) => "<small>" + n + "</small>").join("") +
+      "<span></span>".repeat((new Date(month + "-01").getUTCDay() + 6) % 7) +
+      Array.from({ length: end }, (_, i) => {
+        const d = month + "-" + String(i + 1).padStart(2, "0");
+        return button(
+          "day",
+          String(i + 1) + (counts[d] && !masked ? " · " + counts[d] : ""),
+          d,
+          d === asof,
+        );
+      }).join("") +
+      "</div>";
+    const due = of("Recurring").filter(
+      (r) => r.due && r.due <= day() && !["Complete", "Deferred"].includes(r.status),
+    );
+    return (
+      panel(
+        "Daily wallet",
+        tools(
+          button("quick", "+ Transaction", "Entry", true),
+          button("go", "Recurring", "Recurring"),
+          button("go", "Reconcile", "Reconciliation"),
+          button(
+            "closeMonth",
+            (doc.settings.closed || []).includes(asof.slice(0, 7)) ? "Reopen month" : "Close month",
+          ),
+          button("go", "All records", "Entry"),
+        ) +
+          tools(
+            pick("range", "Period", ["Day", "Week", "Month", "Quarter", "Year", "Custom"], range),
+            range === "Custom" ? input("fromDate", "From", start, "date") : "",
+            note(start + " to " + asof),
+            button("today", "Today"),
+          ) +
+          (due.length
+            ? note("Review recurring items before posting") +
+              tools(...due.map((r) => button("confirm", show(r.label) + " · " + r.due, r.id)))
+            : ""),
+      ) +
+      tiles(
+        tile("Received", amount(s.income)),
+        tile("Spent", amount(s.expense)),
+        tile(
+          "Savings",
+          amount(s.saved),
+          s.missing
+            ? "Missing historical exchange rates"
+            : "Previous " + length + " days · " + amount(prev.saved),
+        ),
+      ) +
+      '<div class="walletgrid">' +
+      panel(month + " · select a day", cal) +
+      expenses(list) +
+      "</div>" +
+      panel("Transactions", txnList(list))
+    );
+  }
+  function chart(title, items, action) {
+    const groups = new Map();
+    for (const [name, n] of items) if (n > 0n) groups.set(name, (groups.get(name) || 0n) + n);
+    if (masked || !groups.size)
+      return panel(
+        title,
+        note(masked ? "Reveal to view the breakdown." : "No positive values to chart yet."),
+      );
+    const total = M.sum([...groups.values()]);
+    let cursor = 0;
+    const colors = [],
+      legend = [];
+    for (const [name, n] of [...groups].sort((a, b) => Number(b[1] - a[1]))) {
+      const fraction = (Number(n) / Number(total)) * 100;
+      const color = "hsl(" + Math.round((colors.length * 137 + 167) % 360) + " 60% 47%)";
+      colors.push(color + " " + cursor + "% " + (cursor + fraction) + "%");
+      cursor += fraction;
+      legend.push(
+        '<button type="button" data-fin="' +
+          action +
+          '" data-key="' +
+          e(name) +
+          '"><i style="background:' +
+          color +
+          '"></i>' +
+          e(name) +
+          " <strong>" +
+          fraction.toFixed(1) +
+          "%</strong> · " +
+          e(amount(n)) +
+          "</button>",
+      );
+    }
+    return panel(
+      title,
+      '<div class="walletchart"><div class="ring" aria-hidden="true" style="background:conic-gradient(' +
+        colors.join(",") +
+        ')"></div><div class="walletlegend">' +
+        legend.join("") +
+        "</div></div>",
+    );
+  }
+  function expenses(list) {
+    return chart(
+      "Spending by category",
+      list
+        .filter((x) => x.flow === "Expense")
+        .map((x) => [
+          x.category || "Uncategorised",
+          M.convert(D(x.amount), x.currency, doc.settings.base, D(x.fx)),
+        ]),
+      "category",
+    );
+  }
+  function trend() {
+    const pts = [];
+    for (let n = 5; n >= 0; n--) {
+      const end = n
+        ? new Date(Date.UTC(+asof.slice(0, 4), +asof.slice(5, 7) - n, 0)).toISOString().slice(0, 10)
+        : asof;
+      const s = M.savings(rows(), doc.settings.base, end.slice(0, 7) + "-01", end);
+      pts.push({ end, ...s });
+    }
+    const max = Math.max(
+      1,
+      ...pts.map((p) => Number(p.expense)),
+      ...pts.map((p) => Number(p.income)),
+    );
+    return panel(
+      "Monthly cash flow",
+      note("Income in green · expenses in orange. Select a month to view transactions.") +
+        '<div class="walletbars">' +
+        pts
+          .map(
+            (p) =>
+              '<button data-fin="month" data-key="' +
+              p.end +
+              '"><span>' +
+              [p.income, p.expense]
+                .map(
+                  (x) =>
+                    '<i style="height:' +
+                    Math.max(0, (Number(x) / max) * 100) +
+                    '%" title="' +
+                    e(amount(x)) +
+                    '"></i>',
+                )
+                .join("") +
+              "</span>" +
+              p.end.slice(0, 7) +
+              "</button>",
+          )
+          .join("") +
+        "</div>",
+    );
+  }
+  function charts() {
+    if (masked) return "";
+    const { w, b, s } = stats();
+    return (
+      '<div class="walletgrid">' +
+      chart(
+        "Asset mix · known values",
+        w.items.map((i) => [i.a.kind, i.amount]),
+        "assetGroup",
+      ) +
+      trend() +
+      "</div>" +
+      (known(s.expense) && known(b.expense) && s.expense > b.expense
+        ? note("Spending is above your monthly plan. Review Wallet before closing the month.")
+        : "")
+    );
+  }
+  function portfolio() {
+    const { w } = stats(),
+      base = doc.settings.base;
+    const shown = w.items.filter(
+      ({ a }) => region === "All" || a.currency === (region === "India" ? "INR" : "AED"),
+    );
+    return (
+      panel(
+        "Accounts & investments",
+        tools(
+          button("region", "All", "All", region === "All"),
+          button("region", "India · INR", "India", region === "India"),
+          button("region", "UAE · AED", "UAE", region === "UAE"),
+          button("quotes", "Refresh prices"),
+          button("allExcel", "Export Excel"),
+        ) +
+          note(
+            "Grouped by currency. Balances include posted activity after each snapshot. Deposits awaiting renewal use principal only. Select a value to update it.",
+          ) +
+          note(quoteMessage) +
+          (shown.length
+            ? table(
+                ["Holding", "Units", "Cost", "Current", "Gain / loss", "INR", "AED", "Actions"],
+                shown.map((i) => {
+                  const a = i.a,
+                    qty = i.units,
+                    cost = i.cost,
+                    gain = known(cost) && known(i.native) ? i.native - cost : null;
+                  return [
+                    button("edit", show(a.label), a.id) +
+                      note(
+                        a.kind +
+                          " · " +
+                          (i.snap?.date || "No balance") +
+                          (i.stale ? " · stale" : "") +
+                          (a.status === "Closed" ? " · closed" : "") +
+                          (a.lien === "Yes" ? " · pledged" : "") +
+                          (a.settlement ? " · " + a.settlement : ""),
+                      ),
+                    e(show(known(qty) ? T(qty).replace(/\.?0+$/, "") : null)),
+                    e(amount(cost, a.currency)),
+                    button("value", amount(i.native, a.currency), a.id),
+                    e(amount(gain, a.currency)) +
+                      (known(gain) && cost > 0n
+                        ? " · " + e(show(T(M.div(gain * 100n * M.unit, cost), 2))) + "%"
+                        : ""),
+                    ...["INR", "AED"].map((c) =>
+                      e(amount(M.convert(i.native, a.currency, c, w.rate), c)),
+                    ),
+                    tools(
+                      button("edit", "Edit", a.id),
+                      button("value", "Update value", a.id),
+                      button("history", "History", a.id),
+                    ),
+                  ];
+                }),
+              )
+            : note("No matching positions.")),
+      ) +
+      panel("Record a holding", tools(...M.assets.map((k) => button("add", sectionName(k), k)))) +
+      position()
+    );
+  }
+  function planning() {
+    const { w, b } = stats();
+    const essential = b.entries.filter((r) => r.flow === "Expense" && r.essential === "Yes");
+    const target =
+      essential.length && essential.every((r) => known(r.monthly))
+        ? M.sum(essential.map((x) => x.monthly)) * 12n
+        : null;
+    const suggestion = w.items
+      .filter((i) => i.free > 0n && !i.stale)
+      .sort((a, b) => Number(b.free - a.free))[0];
+    return (
+      panel(
+        "Financial planning & goals",
+        note(
+          "Mark essential expenses in Budget to calculate a 12-month reserve. Funding suggestions require approval.",
+        ) +
+          tiles(
+            tile("12-month reserve", amount(target)),
+            tile("Eligible cash", amount(w.free)),
+            ...["AED", "INR"].map((c) =>
+              tile(
+                "Annual planned savings",
+                amount(
+                  M.convert(
+                    known(b.surplus) ? 12n * b.surplus : null,
+                    doc.settings.base,
+                    c,
+                    w.rate,
+                  ),
+                  c,
+                ),
+              ),
+            ),
+          ) +
+          tools(
+            ...[
+              "Goal",
+              "Allocation",
+              "Scenario",
+              "Commitment",
+              "Gate",
+              "Decision",
+              "Tax",
+              "Travel",
+              "Compliance",
+              "Rule",
+            ].map((k) => button("go", sectionName(k), k)),
+          ),
+      ) +
+      goalView() +
+      (suggestion && !masked
+        ? panel(
+            "Suggested funding source",
+            note(
+              suggestion.a.label +
+                " · " +
+                amount(suggestion.free) +
+                " available. Review the amount before allocating.",
+            ) + tools(...of("Goal").map((g) => button("recommend", g.label, g.id))),
+          )
+        : "")
+    );
+  }
+
   function guide() {
     const accounts = bankAccounts();
     const missing = accounts.filter(
@@ -759,7 +1546,7 @@ const Finance = (() => {
       ? "Already have a private plan? Load it first to avoid adding accounts twice. Otherwise, start with your main bank account."
       : missing.length
         ? "Choose an existing account and copy its balance from your bank app. You can leave this for later."
-        : "Record income and expenses as they happen. Update balances separately when you check your bank.";
+        : "Record spending here. Transactions adjust your opening balance. Use a new statement balance to reconcile.";
     const { w, s, b } = stats();
     const choose = (k) => button("quick", caption[k], k, k === next);
     return (
@@ -801,19 +1588,6 @@ const Finance = (() => {
   function edit(k, old, defaults = {}, quick = false) {
     const data = old || defaults;
     check(!masked, "Reveal values to edit records.");
-    const frozen =
-      old && ((k === "Entry" && old.status === "Posted") || ["FX", "Snapshot"].includes(k));
-    if (frozen)
-      return modal(
-        "Historical record",
-        table(
-          ["Field", "Value"],
-          S.keys(k).map((x) => [e(S.title(k, x)), e(find(old[x])?.label || old[x] || "Unknown")]),
-        ) +
-          note(
-            "To correct an error, close this window, delete the record and enter the corrected details.",
-          ),
-      );
     const token = epoch;
     form(
       quick ? simpleNames[k] : (old ? "Edit " : "Add ") + k,
@@ -826,7 +1600,7 @@ const Finance = (() => {
             S.keys(k)
               .map((name) => field(k, name, data))
               .join("") +
-            (k === "Document"
+            (["Document", "Entry"].includes(k)
               ? file("file", "Private PDF or image · 1 MB", ".pdf,.png,.jpg,.jpeg", false)
               : "") +
             "</div>",
@@ -848,16 +1622,96 @@ const Finance = (() => {
           v.attachment = { mime: v.file.type, bytes: V.b64(a) };
         }
         session(token);
+        if (k === "Entry") {
+          if (!v.flow?.startsWith("Investment ")) {
+            v.investment = "";
+            v.quantity = "";
+            v.disposedCost = "";
+          }
+          if (!M.internal.includes(v.flow)) {
+            v.to = "";
+            v.received = "";
+          }
+          if (!old && !v.fx) v.fx = M.latest(of("FX"), v.date)?.rate;
+          if (v.repeat)
+            check(
+              ["Income", "Expense"].includes(v.flow) && v.due && v.due > v.date,
+              "Only income or expense can repeat. Set a future due date.",
+            );
+        }
+        if (k === "Snapshot") {
+          v.override = "Yes";
+          v.unitPrice = "";
+          if (find(v.account)?.kind === "Card" && known(v.available)) {
+            const limit = D(find(v.account).limit);
+            check(known(limit), "Set the card limit first.");
+            v.amount = T(limit - D(v.available));
+          }
+        }
         const record = revise({ ...(quick ? quickRecord(k, v) : v), kind: k }, old);
+        const schedule = v.repeat
+          ? revise({
+              ...record,
+              kind: "Recurring",
+              frequency: v.frequency,
+              due: v.due,
+              status: "Reported",
+              attachment: null,
+            })
+          : null;
+        if (schedule) record.recurring = schedule.id;
         const update = (d) => {
           d.rows = d.rows.filter((r) => r.id !== record.id);
           d.rows.push(record);
+          if (schedule) d.rows.push(schedule);
+          if (
+            !old &&
+            record.kind === "Entry" &&
+            record.recurring &&
+            record.status === "Posted" &&
+            !schedule
+          ) {
+            const orig = d.rows.find((x) => x.id === record.recurring);
+            if (orig?.due) {
+              const dt = new Date(orig.due),
+                dayOfMonth = dt.getUTCDate(),
+                months = { Monthly: 1, Quarterly: 3, Annual: 12 }[orig.frequency];
+              dt.setUTCDate(1);
+              dt.setUTCMonth(dt.getUTCMonth() + months);
+              dt.setUTCDate(
+                Math.min(
+                  dayOfMonth,
+                  new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(),
+                ),
+              );
+              d.rows = d.rows.map((x) =>
+                x.id === orig.id
+                  ? revise({ ...orig, due: dt.toISOString().slice(0, 10) }, orig)
+                  : x,
+              );
+            }
+          }
+          if (record.kind === "Employment" && known(record.amount)) {
+            const income = d.rows.filter(
+              (r) =>
+                !r.deleted &&
+                r.kind === "Budget" &&
+                r.flow === "Income" &&
+                r.frequency === "Monthly" &&
+                r.currency === record.currency,
+            );
+            if (income.length === 1 && old && income[0].amount === old.amount)
+              d.rows = d.rows.map((x) =>
+                x.id === income[0].id ? revise({ ...x, amount: record.amount }, x) : x,
+              );
+          }
         };
         const trial = structuredClone(doc);
         update(trial);
         preflight(trial.rows);
         const commit = () => change((old ? "Revise " : "Add ") + k, update);
         if (
+          old ||
           record.status === "Approved" ||
           record.status === "Posted" ||
           record.approval === "Confirmed" ||
@@ -881,6 +1735,14 @@ const Finance = (() => {
       },
       quick ? (k === "Entry" ? "Review transaction" : "Save") : "Review and save",
     );
+    if (quick && k === "Entry") {
+      const f = q(".fform", dialog);
+      f.elements.flow.onchange = () => {
+        q("#walletTo").hidden = !M.internal.includes(f.elements.flow.value);
+        q("#walletHolding").hidden = !f.elements.flow.value.startsWith("Investment ");
+      };
+      f.elements.repeat.onchange = () => (q("#walletRepeat").hidden = !f.elements.repeat.checked);
+    }
   }
   function records(k) {
     const all = of(k),
@@ -1204,7 +2066,7 @@ const Finance = (() => {
       panel(
         "Position by instrument",
         note(
-          "Snapshots are authoritative. Enter a positive debt balance. Mark summary accounts to prevent counting their holdings twice.",
+          "Balances roll forward from the last statement. Enter available credit or positive debt for a card. Available credit takes priority.",
         ) +
           (w.items.length
             ? table(
@@ -1474,7 +2336,9 @@ const Finance = (() => {
           v = P.fd(principal, D(r.rate), r.periods, r.compounds),
           now = P.fd(principal, D(r.rate), r.elapsed, r.compounds);
         return (
-          amount(v, r.currency) + " · " + amount(known(now) ? now - principal : null, r.currency)
+          amount(D(r.maturityValue) ?? v, r.currency) +
+          " · " +
+          amount(known(now) ? now - principal : null, r.currency)
         );
       });
     if (k === "Gold")
@@ -1615,6 +2479,7 @@ const Finance = (() => {
     };
     return (
       guide() +
+      charts() +
       '<details class="fmore"><summary>Detailed overview and planning</summary>' +
       tools(button("go", "Compare scenarios", "Scenario"), button("links", "Milestone planning")) +
       doc.settings.widgets.map((k) => widgets[k]()).join("") +
@@ -1674,6 +2539,7 @@ const Finance = (() => {
           "Exports follow the mask. Unmasked reports leave the encrypted vault. Print to PDF through your browser.",
         ) +
         tools(
+          button("allExcel", "All records · Excel"),
           button("export", "CSV", "csv"),
           button("export", "XLSX", "xlsx"),
           button("export", "Print / PDF", "print"),
@@ -1717,24 +2583,36 @@ const Finance = (() => {
           (doc.settings.daily ? "checked" : "") +
           ">Daily encrypted snapshots while open</label><button>Save preferences</button></form>",
       ) +
-      panel(
-        "Security and recovery",
-        note(
-          "Local-only vault. Back up to a separate device. Seven rotating checkpoints remain in this browser. Lock after five minutes idle.",
-        ) +
-          tools(
-            button("backup", "Download encrypted backup"),
-            button("restore", "Restore file"),
-            button("rotate", "Change secrets"),
-            button("seed", "Load private plan"),
-            button("system", "Use system theme"),
-            button("notify", doc.reminders ? "Disable reminders" : "Request local reminders"),
-            button("erase", "Review deletion"),
-          ) +
-          prior.copies
-            .map((c, i) => button("checkpoint", "Recover revision " + c.version, String(i)))
-            .join(""),
-      ) +
+      (key.who
+        ? panel(
+            "Encrypted sync",
+            note(
+              "Your password stays on this device. Keep the recovery key offline. Sync checks every 20 seconds while open.",
+            ) +
+              tools(
+                button("backup", "Encrypted backup"),
+                button("system", "System theme"),
+                button("notify", doc.reminders ? "Disable reminders" : "Enable reminders"),
+              ),
+          )
+        : panel(
+            "Security and recovery",
+            note(
+              "Local-only vault. Back up to a separate device. Seven rotating checkpoints remain in this browser. Lock after five minutes idle.",
+            ) +
+              tools(
+                button("backup", "Download encrypted backup"),
+                button("restore", "Restore file"),
+                button("rotate", "Change secrets"),
+                button("seed", "Load private plan"),
+                button("system", "Use system theme"),
+                button("notify", doc.reminders ? "Disable reminders" : "Request local reminders"),
+                button("erase", "Review deletion"),
+              ) +
+              prior.copies
+                .map((c, i) => button("checkpoint", "Recover revision " + c.version, String(i)))
+                .join(""),
+          )) +
       panel(
         "Activity history",
         doc.audit
@@ -1752,6 +2630,9 @@ const Finance = (() => {
       '<div class="flex heading"><div><div class="kicker">Personal Mission Control</div><h1>Finance</h1></div>' +
       (key
         ? tools(
+            key.who ? '<span class="fstatus">Encrypted sync · v' + prior.version + "</span>" : "",
+            button("base", doc.settings.base + " ⇄", doc.settings.base === "AED" ? "INR" : "AED"),
+            button("quick", "+ Transaction", "Entry", true),
             input("asof", "Show totals as of", asof, "date"),
             button("mask", masked ? "Reveal" : "Mask"),
             button("lock", "Lock vault", "", true),
@@ -1761,6 +2642,14 @@ const Finance = (() => {
     if (!doc) {
       main.innerHTML =
         header +
+        (cloudConfig.url
+          ? panel(
+              "Personal wallet",
+              note(
+                "Sign in on Home first. Only the verified owner can open the encrypted investment portfolio.",
+              ) + tools(button("cloud", "Open synced Finance", "", true)),
+            )
+          : "") +
         '<div class="flock"><div class="fhero"><small>LOCAL WORKSPACE</small><h2>Financial overview</h2><p>Balances, plans and documents stay encrypted in this browser.</p><div class="fhidden">•••• &nbsp; •••• &nbsp; ••••</div></div>' +
         panel(
           "Open your vault",
@@ -1789,6 +2678,9 @@ const Finance = (() => {
       header +
       '<div class="fshell"><aside aria-label="Finance sections">' +
       menu("Summary", "Overview") +
+      menu("Wallet", "Daily wallet") +
+      menu("Assets", "Accounts & investments") +
+      menu("Plan", "Planning & goals") +
       menu("Guide", "Section guide") +
       Object.entries(simpleNames)
         .map(([k, label]) => menu(k, label))
@@ -1815,17 +2707,23 @@ const Finance = (() => {
     const body = q("#fbody");
     try {
       body.innerHTML =
-        tab === "Guide"
-          ? directory()
-          : tab === "Trash"
-            ? trash()
-            : tab === "Summary"
-              ? summary()
-              : tab === "Reports"
-                ? reports()
-                : tab === "Settings"
-                  ? settings()
-                  : records(tab) + details(tab);
+        tab === "Wallet"
+          ? wallet()
+          : tab === "Assets"
+            ? portfolio()
+            : tab === "Plan"
+              ? planning()
+              : tab === "Guide"
+                ? directory()
+                : tab === "Trash"
+                  ? trash()
+                  : tab === "Summary"
+                    ? summary()
+                    : tab === "Reports"
+                      ? reports()
+                      : tab === "Settings"
+                        ? settings()
+                        : records(tab) + details(tab);
     } catch (err) {
       body.innerHTML = panel(
         "Check inputs",
@@ -1849,6 +2747,7 @@ const Finance = (() => {
         const v = new FormData(prefs);
         change("Preferences", (d) => {
           d.settings = {
+            ...d.settings,
             base: v.get("base"),
             zone: v.get("zone"),
             widgets: v.getAll("widget"),
@@ -1859,9 +2758,119 @@ const Finance = (() => {
       };
   }
   async function action(a, v) {
+    if (a === "cloud" && !key) return openPrivate();
     if (["login", "create"].includes(a) || (a === "restore" && !key)) return authenticate(a);
     if (!key) return;
     if (a === "lock") return lock();
+    if (a === "closeMonth") {
+      check(!masked, "Reveal values to close a month.");
+      const month = asof.slice(0, 7);
+      const locked = (doc.settings.closed || []).includes(month);
+      const end = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0))
+        .toISOString()
+        .slice(0, 10);
+      const totals = M.savings(rows(), doc.settings.base, month + "-01", end);
+      return form(
+        (locked ? "Reopen " : "Close ") + month,
+        note("Posted savings · " + amount(totals.saved)) +
+          note(
+            "Review your statement reconciliation first. Closing prevents changes to transactions for that month until reopened.",
+          ),
+        () =>
+          change((locked ? "Reopen " : "Close ") + month, (d) => {
+            const current = d.settings.closed || [];
+            d.settings.closed = locked ? current.filter((x) => x !== month) : [...current, month];
+          }),
+        locked ? "Reopen for corrections" : "Confirm close",
+      );
+    }
+    if (a === "base")
+      return change("Reporting currency", (d) => {
+        d.settings.base = v;
+      });
+    if (a === "region") {
+      region = v;
+      render();
+      return;
+    }
+    if (a === "quotes") return updateQuotes(true);
+    if (a === "assetGroup") return action("go", v);
+    if (a === "category")
+      return modal(
+        v,
+        txnList(
+          inPeriod().filter((r) => r.flow === "Expense" && (r.category || "Uncategorised") === v),
+        ),
+      );
+    if (a === "day" || a === "month" || a === "today") {
+      asof = a === "today" ? day() : v;
+      range = a === "month" ? "Month" : "Day";
+      return action("go", "Wallet");
+    }
+    if (a === "value") {
+      const item = find(v),
+        snap = of("Snapshot").find((s) => s.date === asof && s.account === v);
+      return edit("Snapshot", snap, {
+        account: v,
+        label: item.label,
+        date: asof,
+        currency: item.currency,
+        override: "Yes",
+      });
+    }
+    if (a === "recommend") {
+      const { w } = stats(),
+        g = find(v),
+        item = w.items
+          .filter((i) => i.free > 0n && !i.stale)
+          .sort((x, y) => Number(y.free - x.free))[0];
+      const available = M.convert(item.free, doc.settings.base, item.a.currency, w.rate);
+      const gap = M.convert(
+        P.goal(rows(), g, asof, w.rate).gap ?? D(g.target),
+        g.currency,
+        item.a.currency,
+        w.rate,
+      );
+      return edit("Allocation", null, {
+        account: item.a.id,
+        goal: g.id,
+        label: g.label,
+        date: asof,
+        currency: item.a.currency,
+        amount: known(gap) && gap > 0n ? T(available < gap ? available : gap) : "",
+        status: "Proposed",
+      });
+    }
+    if (a === "allExcel") {
+      check(
+        !masked &&
+          confirm("Export all active records as an unencrypted Excel file? Keep it private."),
+        "Reveal values and confirm first.",
+      );
+      const keys = [
+        ...new Set([
+          "id",
+          "kind",
+          ...Object.keys(S.fields).flatMap((k) => S.keys(k)),
+          "version",
+          "changed",
+        ]),
+      ];
+      return send(
+        "personal-finance-" + day() + ".xlsx",
+        F.workbook([
+          keys,
+          ...rows().map((r) =>
+            keys.map((k) =>
+              S.numbers.includes(k) && /^-?\d+(\.\d+)?$/.test(r[k]) && String(r[k]).length <= 15
+                ? Number(r[k])
+                : M.safeCell(r[k] ?? ""),
+            ),
+          ),
+        ]),
+      );
+    }
+
     if (a === "go") {
       filter = "";
       pageNo = 0;
@@ -1872,8 +2881,14 @@ const Finance = (() => {
     if (a === "mask") {
       masked = !masked;
       render();
+      if (!masked && key.who) updateQuotes().catch(fail);
       return;
     }
+    if (a === "backup" && key.who)
+      return send("wallet-" + day() + ".vault", {
+        revision: prior.version,
+        envelope: prior.current,
+      });
     if (a === "backup") return send("finance-" + day() + ".vault", prior.current);
     if (a === "restore" || a === "checkpoint")
       return restore(a === "checkpoint" ? prior.copies[+v] : null);
@@ -2004,9 +3019,10 @@ const Finance = (() => {
     if (a === "confirm")
       return edit("Entry", null, {
         ...r,
-        status: "Planned",
-        date: day(),
-        external: "rec-" + r.id + "-" + day(),
+        status: "Posted",
+        recurring: r.id,
+        date: r.due || day(),
+        external: "rec-" + r.id + "-" + (r.due || day()),
       });
     if (a === "attachment") {
       check(!masked && confirm("Download this unencrypted attachment?"), "Download cancelled.");
@@ -2042,6 +3058,16 @@ const Finance = (() => {
     });
     main.addEventListener("change", (ev) => {
       const el = ev.target;
+      if (el.name === "range") {
+        range = el.value;
+        render();
+        return;
+      }
+      if (el.name === "fromDate" && el.value) {
+        fromDate = el.value;
+        render();
+        return;
+      }
       if (el.name === "asof" && el.value) {
         asof = el.value;
         render();
@@ -2056,7 +3082,7 @@ const Finance = (() => {
     if (window.BroadcastChannel) {
       channel = new BroadcastChannel("arjuna-vault-lock");
       channel.onmessage = () => {
-        if (key) {
+        if (key && !key.who) {
           lock();
           notify("Vault changed in another tab. Unlock the latest version.");
         }

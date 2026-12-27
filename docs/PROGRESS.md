@@ -40,7 +40,7 @@ The standard release process now includes testing, committing, pushing, merging 
 
 ## Personal Mission Control · Finance
 
-See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance uses an independent local encrypted store. No financial records go to the study database.
+See [Finance design, interfaces, phased verification, recovery and open items](FINANCE.md). Finance supports separate local and owner-provisioned encrypted vaults. See [Wallet setup and access controls](WALLET.md).
 
 ## Guided Finance entry
 
@@ -55,3 +55,7 @@ Added a linked guide and inline instructions for every Finance record type. Prev
 Verified an empty application baseline and tested encrypted recovery in isolated PostgreSQL before the additive production migration. Installed the milestone, history, learning, certification and mission tables. Catalog verification returned five RLS tables, five policies, no anonymous table read grants and four publication entries. Email confirmation and a 12-character minimum are enabled. Production redirects target the deployed site and technical.html. No Finance or portfolio tables were deployed.
 
 The public browser config contains only the project endpoint and publishable key. Sign-in is opt-in and Finance bypasses the cloud client. tests/cloud.cjs exercises simulated login, owner-filtered reads and subscriptions, local return and Finance isolation. The real SDK and public auth settings were checked separately. Actual email delivery, authenticated persistence and two-device Realtime still require a confirmed application account. No existing browser records were migrated.
+
+## Daily wallet and private portfolio
+
+Added finance-cloud.sql and finance-cloud.js for owner-bound encrypted saves and conflict handling. Extended the Finance model, editor, charts, quotes and numeric Excel export. Added synthetic PostgreSQL and browser tests to CI. Local isolated import checks passed for first installation, unconfirmed-account rejection and duplicate prevention. Live database backup, restore rehearsal, provisioning and authenticated cross-device validation remain separate operational steps. See [wallet operations](WALLET.md).
