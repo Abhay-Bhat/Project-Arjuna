@@ -269,10 +269,10 @@ const Finance = (() => {
         recover ? "Set a Finance password" : "Unlock private wallet",
         note(
           recover
-            ? "Select your offline recovery key. Choose a separate Finance password of at least 12 characters. Keep the key offline for recovery."
+            ? "Select Wallet.recovery.key from your computer. Choose a separate Finance password of at least 12 characters. Your existing investments will open after you save."
             : "Your study account is verified. Enter your separate Finance password.",
         ) +
-          (recover ? file("rescue", "Offline key", ".key") : "") +
+          (recover ? file("rescue", "Wallet.recovery.key", ".key") : "") +
           input(
             "secret",
             recover ? "New Finance password" : "Finance password",
@@ -325,8 +325,11 @@ const Finance = (() => {
           }
           session(token);
           start(k, saved, value);
+          setTimeout(() => {
+            if (key === k) updateQuotes().catch(fail);
+          }, 0);
         },
-        recover ? "Save and unlock" : "Unlock",
+        recover ? "Save and show investments" : "Unlock and show investments",
       );
       if (!recover) q("#resetWallet").onclick = () => login(true);
     }
@@ -514,7 +517,8 @@ const Finance = (() => {
     key = k;
     prior = record;
     doc = value;
-    masked = true;
+    masked = !k.who;
+    if (k.who) tab = "Assets";
     asof = day();
     touch();
     if (doc.reminders && window.Notification?.permission === "granted" && warnings().length) {
@@ -592,6 +596,9 @@ const Finance = (() => {
           session(token);
           preflight(value.rows);
           start(k, saved, value);
+          setTimeout(() => {
+            if (key === k) updateQuotes().catch(fail);
+          }, 0);
           return;
         }
         check(!saved, "Profile exists. Unlock it to review a restore.");
@@ -2626,44 +2633,74 @@ const Finance = (() => {
   }
   function render() {
     main.classList.add("finance");
+    if (cloudConfig.url) {
+      const account = document.querySelector("#account");
+      account.textContent = key
+        ? "Lock vault"
+        : localStorage.getItem(authKey)
+          ? "Home account"
+          : "Sign in";
+      account.dataset.fin = key ? "lock" : "account";
+      account.onclick = () => {
+        if (key) return;
+        if (!localStorage.getItem(authKey)) return action("signin");
+        location.assign("./index.html");
+      };
+    }
     const header =
       '<div class="flex heading"><div><div class="kicker">Personal Mission Control</div><h1>Finance</h1></div>' +
       (key
         ? tools(
-            key.who ? '<span class="fstatus">Encrypted sync · v' + prior.version + "</span>" : "",
+            key.who
+              ? '<span class="fstatus">Synced · ' + rows().length + " active records</span>"
+              : '<span class="fstatus">Device only</span>',
             button("base", doc.settings.base + " ⇄", doc.settings.base === "AED" ? "INR" : "AED"),
             button("quick", "+ Transaction", "Entry", true),
             input("asof", "Show totals as of", asof, "date"),
             button("mask", masked ? "Reveal" : "Mask"),
-            button("lock", "Lock vault", "", true),
+            cloudConfig.url ? "" : button("lock", "Lock vault", "", true),
           )
         : '<span class="fstatus">Private · locked</span>') +
       "</div>";
     if (!doc) {
+      const synced = cloudConfig.url && cloudConfig.publishableKey;
+      const sessionPresent = Boolean(localStorage.getItem(authKey));
+      const local = panel(
+        "Device-only profiles",
+        note(
+          "These profiles are separate from your imported investments. Creating a profile starts an empty local vault.",
+        ) +
+          tools(
+            button("login", "Unlock local profile"),
+            button("create", "Set up profile"),
+            button("restore", "Recover backup"),
+          ),
+      );
       main.innerHTML =
         header +
-        (cloudConfig.url
-          ? panel(
-              "Personal wallet",
-              note(
-                "Sign in on Home first. Only the verified owner can open the encrypted investment portfolio.",
-              ) + tools(button("cloud", "Open synced Finance", "", true)),
-            )
-          : "") +
-        '<div class="flock"><div class="fhero"><small>LOCAL WORKSPACE</small><h2>Financial overview</h2><p>Balances, plans and documents stay encrypted in this browser.</p><div class="fhidden">•••• &nbsp; •••• &nbsp; ••••</div></div>' +
-        panel(
-          "Open your vault",
-          note(
-            "First visit? Choose Set up profile. Save the backup and select it again when asked. Returning here? Unlock with both secrets on the same browser.",
-          ) +
-            tools(
-              button("login", "Unlock Finance", "", true),
-              button("create", "Set up profile"),
-              button("restore", "Recover backup"),
+        (synced
+          ? '<div class="fhero"><small>SYNCED FINANCE</small><h2>Open your imported portfolio</h2>' +
+            note(
+              sessionPresent
+                ? "Verify your account and unlock your accounts and investments. Your Excel records are already stored in the encrypted wallet if your account was provisioned."
+                : "Sign in with the account linked to your portfolio. Return here to unlock your Excel records.",
             ) +
-            note("Use a trusted desktop browser. No bank connections or external AI."),
-        ) +
-        "</div>";
+            tools(
+              sessionPresent
+                ? button("cloud", "Open synced Finance", "", true)
+                : button("signin", "Sign in to Finance", "", true),
+            ) +
+            "</div>" +
+            panel(
+              "First time on this account?",
+              note(
+                "After signing in, choose Open synced Finance. Select Wallet.recovery.key from your computer and create a Finance password. On future visits enter that password to see your holdings.",
+              ) + note("The Excel file is not the recovery key. Keep your key private."),
+            ) +
+            "<details><summary>Use a separate local profile</summary>" +
+            local +
+            "</details>"
+          : local);
       return;
     }
     const menu = (v, t = v) =>
@@ -2676,6 +2713,14 @@ const Finance = (() => {
       "</button>";
     main.innerHTML =
       header +
+      (!key.who && cloudConfig.url
+        ? panel(
+            "Device-only profile",
+            note(
+              "Your synced Excel portfolio is separate. Lock this profile, then open synced Finance.",
+            ) + button("lock", "Return to synced Finance"),
+          )
+        : "") +
       '<div class="fshell"><aside aria-label="Finance sections">' +
       menu("Summary", "Overview") +
       menu("Wallet", "Daily wallet") +
@@ -2758,6 +2803,11 @@ const Finance = (() => {
       };
   }
   async function action(a, v) {
+    if (a === "signin" && !key) {
+      sessionStorage.setItem("arjuna-open-login", "yes");
+      location.assign("./index.html#finance-login");
+      return;
+    }
     if (a === "cloud" && !key) return openPrivate();
     if (["login", "create"].includes(a) || (a === "restore" && !key)) return authenticate(a);
     if (!key) return;
