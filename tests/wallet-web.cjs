@@ -182,6 +182,9 @@ async function fixture() {
     assert.equal(await p.locator("[data-fin=value][data-key=bank]").count(), 0);
     await p.waitForSelector(".money-donut");
     await p.waitForSelector(".money-rank button");
+    const stocks = p.locator(".holding-group").filter({ hasText: "Synthetic holding" });
+    assert((await stocks.innerText()).includes("16.67%"));
+    assert.equal(await p.locator(".holding-group").count(), 2);
     await click("mask");
     assert.equal(await p.locator("main").getByText("Test wallet").count(), 0);
     await click("mask");
@@ -195,9 +198,25 @@ async function fixture() {
       await p.getByText("Approve change").click();
       await p.waitForSelector("dialog", { state: "hidden" });
     };
+    assert.equal(await p.locator(".loss-drivers").count(), 0);
+    await openItem("share");
+    await p.fill("dialog [name=costBasis]", "24");
+    await approve();
+    const losses = await p.locator(".loss-drivers").innerText();
+    assert(
+      losses.includes("Synthetic holding") &&
+        losses.includes("-3.00") &&
+        !losses.includes("Test retirement"),
+    );
+    await openItem("share");
+    await p.fill("dialog [name=costBasis]", "18");
+    await approve();
+    assert.equal(await p.locator(".loss-drivers").count(), 0);
     await p.locator(".finance-tasks summary").first().click();
     assert((await p.locator(".finance-tasks").first().innerText()).includes("closing balance"));
-    await openItem("pension");
+    await p.locator("[data-fin=addCost][data-key=pension]").click();
+    assert(await p.isVisible("dialog [name=costBasis]"));
+    await p.fill("dialog [name=costBasis]", "40");
     await p.fill("[name=contribution]", "50");
     await approve();
     assert.equal(
@@ -211,6 +230,11 @@ async function fixture() {
       await p.locator("[data-fin=value][data-key=pension]").first().innerText(),
       "AED 50.00",
     );
+    assert(
+      (
+        await p.locator(".holding-group").filter({ hasText: "Test retirement" }).innerText()
+      ).includes("25.00%"),
+    );
     await openItem("pension");
     await p.fill("[name=balanceValue]", "78");
     await approve();
@@ -221,6 +245,7 @@ async function fixture() {
     await openItem("quote");
     assert.equal(await p.inputValue("dialog [name=unitPrice]"), "8");
     assert.equal(Number(await p.inputValue("dialog [name=amount]")), 24);
+    await p.locator("dialog summary").filter({ hasText: "More options" }).click();
     await p.fill("dialog [name=notes]", "Reviewed");
     await approve();
     await openItem("quote");
@@ -229,6 +254,17 @@ async function fixture() {
     assert((await p.locator("#fbody").innerText()).includes("AED 78.00"));
     await go("Wallet");
     await p.click(".fund-strip [data-key=bank]");
+    await p.getByText("Delete account", { exact: true }).click();
+    await p.getByText("Move to Trash", { exact: true }).click();
+    await p.waitForSelector("dialog", { state: "hidden" });
+    assert.equal(await p.locator(".fund-strip [data-key=bank]").count(), 0);
+    await go("Trash");
+    await p.click("[data-fin=recover][data-key=bank]");
+    await p.waitForSelector("[data-fin=recover][data-key=bank]", { state: "detached" });
+    await go("Wallet");
+    await p.locator(".fund-strip").getByText("AED 100.00").waitFor();
+    await p.click(".fund-strip [data-key=bank]");
+    await p.locator("dialog summary").filter({ hasText: "More options" }).click();
     for (const [k, v] of Object.entries({ access: "Liquid", lien: "No", eligible: "Confirmed" }))
       await p.selectOption("dialog [name=" + k + "]", v);
     await approve();
@@ -240,6 +276,7 @@ async function fixture() {
     );
     await go("Plan");
     await p.waitForSelector(".plan-ideas article");
+    assert.equal(await p.locator(".goal-grid article").count(), 4);
     assert(
       (await p.locator(".ftile").filter({ hasText: "Eligible cash" }).innerText()).includes(
         "100.00",
@@ -257,7 +294,8 @@ async function fixture() {
     assert.equal(await p.inputValue("[name=investment]"), "share");
     assert(await p.isVisible("[name=quantity]"));
     await p.selectOption("[name=flow]", "Transfer");
-    await p.selectOption("[name=to]", "pension");
+    await p.fill("[name=category]", "Invest · Test retirement · AED");
+    assert.equal(await p.inputValue("[name=to]"), "pension");
     await p.fill("[name=label]", "Retirement transfer");
     await p.fill("[name=amount]", "10");
     await submit();
@@ -300,6 +338,7 @@ async function fixture() {
     await go("Plan");
     assert.equal(await p.locator(".worth-strip").innerText(), totals);
     await p.waitForSelector(".plan-ideas article");
+    assert.equal(await p.locator(".goal-grid article").count(), 4);
     assert(
       (await p.locator(".ftile").filter({ hasText: "Eligible cash" }).innerText()).includes(
         "93.50",
@@ -318,6 +357,18 @@ async function fixture() {
     assert(await p.locator("[name=distinct]").isVisible());
     await p.keyboard.press("Escape");
     await balances.getByText("AED 93.50").waitFor();
+    await p.click(".fund-strip [data-key=bank]");
+    await p.fill("[name=balanceValue]", "93.50");
+    await approve();
+    await go("Plan");
+    await p.click("[data-fin=setGoal][data-key=Property]");
+    await p.fill("dialog [name=target]", "200");
+    await approve();
+    await p.click("[data-fin=fundGoal]");
+    await p.selectOption("dialog [name=account]", "bank");
+    await p.fill("dialog [name=amount]", "20");
+    await approve();
+    await p.locator(".goal-grid").getByText("10.0%", { exact: true }).waitFor();
     await go("Assets");
     await click("lock");
     await p.evaluate(() => (window.wrong = true));

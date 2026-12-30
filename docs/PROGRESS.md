@@ -95,3 +95,11 @@ Practice tracing an expense through the ledger and UI. How would you test that c
 Posted transfers now move cash into dated EPF, PPF and FD positions. Account history retains destination records for posting validation. Unit holdings route to a purchase with quantity. Statement cutoffs prevent double counting. No database schema changes.
 
 Synthetic tests cover edits, removal, planned transfers, snapshots, unused credit and the transaction preview. Exercise tracing both ledger legs across a statement cutoff. How would you distinguish a new contribution from one already included in a statement?
+
+## Investment reporting by type
+
+Reused the ledger and valuation engine for grouped tables, optional opening cost for provident funds, weighted average sale costs and deposit transfers. Encrypted records remain backward compatible. No database migration or cloud wallet edits. Missing values stay unknown. Browser fixtures verify stock and provident fund percentages and the cost prompt. Ledger cases cover partial disposals, manual overrides, edited transfers, deletions and later statements.
+
+Exercise tracing a partial sale through quantity, cost and current value. How would you prevent an incomplete valuation from distorting an aggregate return?
+
+Added account deletion and restoration with linked-record checks, named holding selection in transaction categories, quantity tracking for gold, goal coverage and individual loss alerts. The usual editor is a responsive grid of labeled cells. No external calls are needed for these calculations. The owner must supply current goal targets and approve allocations. Test funding from an outdated statement, then refresh the statement and repeat. Why must earmarks be checked against a single shared account balance?
