@@ -541,6 +541,7 @@ const Finance = (() => {
     }
   }
   function lock() {
+    allTransactions = true;
     epoch++;
     subscription?.unsubscribe();
     subscription = null;
@@ -1056,7 +1057,8 @@ const Finance = (() => {
       frequency: k === "Budget" ? "Monthly" : undefined,
     };
   }
-  let range = "Month",
+  let allTransactions = true,
+    range = "Month",
     fromDate = "",
     region = "All",
     selectedCategory = "",
@@ -1398,7 +1400,7 @@ const Finance = (() => {
           return (
             '<button type="button" style="--accent:' +
             tones[index % tones.length] +
-            '" data-fin="edit" data-key="' +
+            '" data-fin="accountHistory" data-key="' +
             e(a.id) +
             '" title="' +
             e(a.label) +
@@ -1573,6 +1575,37 @@ const Finance = (() => {
       "</details>"
     );
   }
+  function accountHistory(id) {
+    const item = stats().w.items.find((i) => i.a.id === id && cashPosition(i));
+    check(!masked && item, "Reveal an active account first.");
+    const { a, native } = item;
+    const entries = of("Entry").filter((r) => [r.account, r.to, r.counterpart].includes(id));
+    modal(
+      a.label,
+      note(
+        (a.kind === "Account" ? "Balance" : "Outstanding debt") +
+          " on " +
+          asof +
+          " · " +
+          amount(native, a.currency),
+      ) +
+        tools(
+          a.status === "Closed"
+            ? ""
+            : button(
+                "accountEntry",
+                a.kind === "Loan" ? "+ Record borrowing" : "+ Transaction",
+                id,
+                true,
+              ),
+          button("edit", "Edit " + a.kind.toLowerCase(), id),
+        ) +
+        "<h3>Transactions · all dates (" +
+        entries.length +
+        ")</h3>" +
+        (entries.length ? txnList(entries) : note("No transactions for this account yet.")),
+    );
+  }
   function txnList(list) {
     return list.length
       ? table(
@@ -1581,7 +1614,12 @@ const Finance = (() => {
             .slice()
             .sort((a, b) => b.date.localeCompare(a.date))
             .map((r) => [
-              e(r.date),
+              e(r.date) +
+                (r.status !== "Posted"
+                  ? note(r.status)
+                  : r.date > asof
+                    ? note("After reporting date")
+                    : ""),
               e(show(r.label)) + " · " + e(r.flow),
               e(show(find(r.account)?.label)) +
                 (r.to ? " → " + e(show(find(r.to)?.label)) : "") +
@@ -1614,7 +1652,7 @@ const Finance = (() => {
       prev = M.savings(rows(), base, shift(start, -length), shift(start, -1));
     const month = asof.slice(0, 7),
       end = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
-    const list = inPeriod(),
+    const list = allTransactions ? of("Entry") : inPeriod(),
       counts = {};
     for (const r of of("Entry"))
       if (r.status === "Posted") counts[r.date] = (counts[r.date] || 0) + 1;
@@ -1662,6 +1700,8 @@ const Finance = (() => {
       panel(
         "Transactions",
         tools(
+          button("ledgerRange", "All dates", "all", allTransactions),
+          button("ledgerRange", "Selected period", "period", !allTransactions),
           button("go", "History & imports", "Entry"),
           button("go", "Recurring", "Recurring"),
           button("go", "Reconcile", "Reconciliation"),
@@ -3017,7 +3057,10 @@ const Finance = (() => {
           (!old ||
             old.status !== record.status ||
             M.duplicateGroups(rows()).every((g) => !g.some((r) => r.id === record.id)));
-        const commit = () => change((old ? "Revise " : "Add ") + k, update);
+        const commit = () => {
+          if (k === "Entry") allTransactions = true;
+          return change((old ? "Revise " : "Add ") + k, update);
+        };
         if (
           old ||
           k === "Entry" ||
@@ -4523,6 +4566,28 @@ const Finance = (() => {
     if (["login", "create"].includes(a) || (a === "restore" && !key))
       return cloudConfig.url ? undefined : authenticate(a);
     if (!key) return;
+    if (a === "accountHistory") return accountHistory(v);
+    if (a === "accountEntry") {
+      const account = find(v);
+      check(
+        !masked && account && cashKinds.includes(account.kind) && account.status !== "Closed",
+        "Choose an open account.",
+      );
+      edit("Entry", null, {}, true);
+      const f = q(".fform", dialog).elements;
+      if (account.kind === "Loan") {
+        f.flow.value = "Borrowing";
+        f.flow.onchange();
+        f.counterpart.value = v;
+      } else f.account.value = v;
+      return;
+    }
+    if (a === "ledgerRange") {
+      allTransactions = v === "all";
+      render();
+      q('[data-fin="ledgerRange"][data-key="' + v + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (a === "reviewHoldings") {
       const list = q("#review-list");
       if (!list || masked) return;
@@ -4609,6 +4674,7 @@ const Finance = (() => {
         ),
       );
     if (a === "prevPeriod" || a === "nextPeriod") {
+      allTransactions = false;
       const dir = a === "prevPeriod" ? -1 : 1;
       const start = windowStart();
       if (range === "Custom") {
@@ -4639,6 +4705,7 @@ const Finance = (() => {
       );
     if (a === "day" || a === "month" || a === "today") {
       asof = a === "today" ? day() : v;
+      allTransactions = a === "today";
       range = a === "month" ? "Month" : "Day";
       return action("go", "Wallet");
     }
@@ -4952,11 +5019,13 @@ const Finance = (() => {
     main.addEventListener("change", (ev) => {
       const el = ev.target;
       if (el.name === "range") {
+        allTransactions = false;
         range = el.value;
         render();
         return;
       }
       if (el.name === "fromDate" && el.value) {
+        allTransactions = false;
         fromDate = el.value;
         render();
         return;
