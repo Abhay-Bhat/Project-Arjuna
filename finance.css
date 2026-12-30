@@ -583,13 +583,24 @@ dialog .fpanel th {
   font-size: 12px;
   font-weight: 650;
 }
-.money-delta.up {
-  color: var(--mint);
+.money-delta.up,
+.ftile.up strong,
+.ftile.up .fnote {
+  color: #08763b;
 }
-.money-delta.down {
+[data-theme="dark"] .money-delta.up,
+[data-theme="dark"] .ftile.up strong,
+[data-theme="dark"] .ftile.up .fnote {
+  color: #57df95;
+}
+.money-delta.down,
+.ftile.down strong,
+.ftile.down .fnote {
   color: #ba334e;
 }
-[data-theme="dark"] .money-delta.down {
+[data-theme="dark"] .money-delta.down,
+[data-theme="dark"] .ftile.down strong,
+[data-theme="dark"] .ftile.down .fnote {
   color: #ff93a2;
 }
 .finance .fscroll td:first-child .money-mark {

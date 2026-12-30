@@ -109,3 +109,7 @@ Added account deletion and restoration with linked-record checks, named holding 
 Added a read-only allocation calculation in finance-planning.js. Manual reservations, retirement funds and unrestricted estimates are separate. No database changes. The full-term FD return uses maturity proceeds and leaves the current valuation intact. Investment review counts and actions share one filtered list. Synthetic tests cover debt, mixed currencies, overrides, retirement restrictions, proportional sharing, FD returns and navigation to a missing input.
 
 Exercise adding two goals in different currencies and a card liability. How would you test that allocated amounts plus residual funds never exceed the available pool after rounding?
+
+## Investment colors
+
+Holding amounts, percentage returns and the combined unrealized result use green for positive values and red for losses. Masked, unknown and rounded zero figures remain neutral. Synthetic Edge checks cover both themes and a change from gain to loss.
