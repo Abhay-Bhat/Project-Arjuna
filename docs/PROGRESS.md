@@ -81,3 +81,11 @@ Exercise: post a transfer with a fee, edit the destination, then archive and res
 Added a linked statement balance to instrument editing, with an effective-value preview and one reviewed save. The optional balanceAt timestamp on new or revised valuations records the cutoff for same-day postings. Existing snapshots retain the created timestamp fallback. No SQL or backfill is required. Action items link missing values to the relevant form. Sync now reads a validated revision and keeps the current view on failure.
 
 Synthetic tests cover contribution-only edits, confirmed balances, same-date corrections, liquidity and planning, price edits, manual refresh and offline recovery. No production records were used. Exercise: post an expense before and after a replacement balance and check the resulting total. Interview question: how does a revision comparison protect an edit that overlaps a background refresh?
+
+## Integrated Finance dashboard
+
+Accounts, Investments and Plans & suggestions share the encrypted ledger, reporting date, currency and net worth. Account history charts use dated balances and exclude portfolio assets. Unknown valuations remain gaps. Detailed registers remain under More tools. No schema or private data changes.
+
+Edge tests with synthetic records checked edits across the three views, responsive layout, masking, access, synchronization and recovery. No live wallet was opened. Review any missing valuations before relying on totals.
+
+Practice tracing an expense through the ledger and UI. How would you test that changing a transaction updates every total exactly once?
