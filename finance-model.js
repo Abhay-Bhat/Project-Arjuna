@@ -99,6 +99,11 @@ const Money = (() => {
     if (internal.includes(r.flow)) {
       const b = accounts.get(r.to);
       requireValue(b && b.id !== a.id, "Choose a different destination.");
+      requireValue(
+        ["Account", "Card"].includes(b.kind) ||
+          (r.flow === "Transfer" && ["FD", "PPF", "EPF"].includes(b.kind)),
+        "For a unit-based holding choose Investment purchase and enter units.",
+      );
       const received = b.currency === a.currency ? amount : decimal(r.received);
       requireValue(received > 0n, "Enter the amount actually received.");
       requireValue(r.flow !== "Card repayment" || b.kind === "Card", "Choose a destination card.");
@@ -193,7 +198,10 @@ const Money = (() => {
     const map = ids(active(rows));
     const delta = sum(
       active(rows)
-        .filter((x) => x.kind === "Entry" && x.date >= r.start && x.date <= r.date)
+        .filter(
+          (x) =>
+            x.kind === "Entry" && x.status === "Posted" && x.date >= r.start && x.date <= r.date,
+        )
         .flatMap((x) => postings(x, map))
         .filter((x) => x.account === r.account)
         .map((x) => x.amount),
@@ -303,7 +311,10 @@ const Money = (() => {
           a.kind === "Card" && known(snap?.available) && known(a.limit)
             ? decimal(a.limit) - decimal(snap.available)
             : decimal(snap?.amount);
-        if (native !== null && ["Card", "Account", "Loan", "Other asset"].includes(a.kind)) {
+        if (
+          native !== null &&
+          ["Card", "Account", "Loan", "Other asset", "PPF", "EPF", "FD"].includes(a.kind)
+        ) {
           const delta = sum(
             (byAccount.get(a.id) || []).filter((p) => afterStatement(p, snap)).map((p) => p.amount),
           );

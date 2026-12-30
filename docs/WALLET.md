@@ -55,3 +55,11 @@ Exercise: race two updates against the same revision in a disposable database. A
 Pairing stores a non-exportable Web Crypto key in a separate IndexedDB database scoped by verified user ID, email digest and vault tag. Reveal first checks the authenticated account and obtains the RLS-protected envelope. An existing login wrapper change invalidates the saved pairing. Trust persists across logout, while viewing requires the authorized session. A shared browser profile, malicious same-origin script or compromised device can expose unlocked information. Avoid trust on shared machines. Forget the browser before transferring a device. Clearing site storage removes pairing and may erase legacy local data.
 
 The browser never writes to the remote envelope during pairing, masking, reading or forgetting. Existing encryption wrappers are preserved on subsequent explicit saves. For testing, compare synthetic envelope bytes before and after trusted reveal and test access after switching accounts.
+
+## Moving money into investments
+
+Choose + Transaction and Transfer. Select the payment account and receiving deposit. Enter a dated opening balance first, using zero only for an empty deposit. New payments count once after that statement. A later statement supersedes earlier postings. For deposits with contractual maturity values, review the terms separately.
+
+Selecting shares or a fund in the quick transfer form opens Investment purchase. Enter the units bought and use an account in the holding currency. Holdings use their saved price. Market value may differ from purchase cost. A pending transaction has no effect until posted.
+
+An unused credit card has zero outstanding debt. Enter zero in the debt field, or enter the entire limit as available credit. The limit itself is never an asset.

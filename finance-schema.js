@@ -128,7 +128,7 @@ const FinanceSchema = (() => {
     counterpart: ["Loan", "Other asset"],
     recurring: ["Recurring"],
     account: Money.assets,
-    to: ["Account", "Card"],
+    to: ["Account", "Card", "FD", "EPF", "PPF"],
     dependency: Money.assets,
     goal: ["Goal"],
     policy: ["Policy"],

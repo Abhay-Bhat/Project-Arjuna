@@ -89,3 +89,9 @@ Accounts, Investments and Plans & suggestions share the encrypted ledger, report
 Edge tests with synthetic records checked edits across the three views, responsive layout, masking, access, synchronization and recovery. No live wallet was opened. Review any missing valuations before relying on totals.
 
 Practice tracing an expense through the ledger and UI. How would you test that changing a transaction updates every total exactly once?
+
+## Deposit transfers and card opening balances
+
+Posted transfers now move cash into dated EPF, PPF and FD positions. Account history retains destination records for posting validation. Unit holdings route to a purchase with quantity. Statement cutoffs prevent double counting. No database schema changes.
+
+Synthetic tests cover edits, removal, planned transfers, snapshots, unused credit and the transaction preview. Exercise tracing both ledger legs across a statement cutoff. How would you distinguish a new contribution from one already included in a statement?

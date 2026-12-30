@@ -180,3 +180,40 @@ assert.equal(sync.merge(base, local, remote).conflicts.length, 1);
   console.error(e.message);
   process.exitCode = 1;
 });
+
+for (const kind of ["EPF", "PPF", "FD"]) {
+  const base = [
+    bank,
+    make("open", "Snapshot", { account: "cash", amount: "100" }),
+    make("deposit", kind, {}),
+    make("initial", "Snapshot", { account: "deposit", amount: "20" }),
+  ];
+  const transfer = entry("move", "cash", "Transfer", "30", "deposit");
+  for (const [patch, remaining] of [
+    [{}, 70],
+    [{ amount: "15" }, 85],
+    [{ deleted: true }, 100],
+    [{ status: "Planned" }, 100],
+  ]) {
+    const data = [...base, { ...transfer, ...patch }];
+    M.validate(data);
+    const w = M.worth(data, currency, asof);
+    assert.equal(w.net, D(120));
+    assert.equal(w.items[0].native, D(remaining));
+    assert.equal(w.items[1].native, D(120 - remaining));
+    assert.equal(w.free, D(remaining));
+  }
+  assert.equal(
+    M.worth(
+      [...base, transfer, { ...correction, account: "deposit", amount: "50" }],
+      currency,
+      asof,
+    ).net,
+    D(120),
+  );
+}
+{
+  const start = [rows[1], make("unused", "Snapshot", { account: "b", amount: "0" })];
+  assert.equal(M.worth(start, currency, asof).net, 0n);
+  assert.equal(M.worth([...start, entry("use", "b", "Expense", "15")], currency, asof).net, -D(15));
+}
