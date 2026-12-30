@@ -713,3 +713,372 @@ dialog .fpanel th {
   display: block;
   margin-top: 4px;
 }
+
+/* Finance workspace */
+.finance-workspace {
+  --inset: clamp(14px, 1.35vw, 24px);
+  --space: 16px;
+  --corner: 14px;
+}
+.finance-workspace aside,
+.finance-tabs,
+.account-period,
+.plot-labels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.finance-workspace aside {
+  position: relative;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+  padding: 0 0 10px;
+}
+.finance-tabs button,
+.finance-more summary {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  font-weight: 650;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 9px 15px;
+  border-radius: 10px;
+}
+.finance-tabs button[aria-current],
+.finance-tabs button:hover,
+.finance-more summary:hover {
+  background: var(--soft);
+  color: var(--mint);
+}
+.finance-tabs button[aria-current] {
+  box-shadow: inset 0 -3px var(--mint);
+}
+.finance-more {
+  margin: 0;
+}
+.finance-more > summary:after {
+  content: "▾";
+  margin-left: 9px;
+}
+.finance-more > div {
+  position: absolute;
+  inset: auto 0 auto auto;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(460px, 100%);
+  max-height: 58vh;
+  overflow: auto;
+  gap: 6px;
+  padding: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px #08101d33;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.finance-more > div details {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.finance-more button {
+  white-space: normal;
+  text-align: left;
+  font-size: 13px;
+}
+.finance-workspace .fund-strip {
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 10px;
+}
+.finance .finance-workspace .fund-strip button {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+  text-align: left;
+  gap: 1px 8px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  transition: transform 0.15s;
+}
+.finance .finance-workspace .fund-strip button:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+.finance-workspace .fund-strip span:not(.money-mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.finance-workspace .fund-strip .money-mark svg {
+  background: var(--accent);
+  stroke: white;
+  width: 43px;
+  height: 43px;
+  padding: 10px;
+  border-radius: 12px;
+}
+.finance-workspace .fund-strip small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.finance .finance-workspace .fund-strip button.new-account {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 84px;
+  border: 1px dashed var(--mint);
+  color: var(--mint);
+  background: var(--surface);
+}
+.account-period {
+  justify-content: center;
+}
+.account-period .actions {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+}
+.account-period .fnote {
+  margin: 0;
+}
+.account-period label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-analytics,
+.account-lower,
+.plan-ideas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space);
+}
+.account-lower {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.account-analytics > div {
+  min-width: 0;
+}
+.account-analytics > div:last-child {
+  border-radius: var(--corner);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: var(--inset);
+}
+.account-analytics > div:last-child .fpanel {
+  padding: 0;
+  border: none;
+}
+.account-analytics .walletchart {
+  gap: 10px;
+}
+.account-analytics .ring {
+  width: clamp(110px, 9vw, 168px);
+}
+.account-analytics .fpanel,
+.account-lower .fpanel {
+  margin: 0;
+}
+.balance-total {
+  font-size: clamp(18px, 1.6vw, 26px);
+}
+.balance-plot {
+  width: 100%;
+  max-height: 180px;
+  color: #2c98de;
+  display: block;
+}
+.balance-plot circle {
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.balance-plot circle:hover {
+  r: 6px;
+}
+.plot-labels {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pulse {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 24px 0;
+  text-align: center;
+}
+.pulse svg {
+  width: 95%;
+  max-width: 142px;
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.pulse strong,
+.pulse small {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.pulse strong {
+  font-size: clamp(14px, 1vw, 19px);
+  margin: 6px 0;
+}
+.pulse small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.plan-ideas article {
+  padding: 18px;
+  background: var(--soft);
+  border-radius: 12px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 10px;
+}
+.plan-ideas article h3,
+.plan-ideas article p {
+  margin: 0;
+}
+.plan-ideas button {
+  margin-top: auto;
+}
+.finance-workspace .actions .primary,
+.finance .heading [data-fin="quick"] {
+  background: #067558;
+  border-color: #067558;
+  color: #fff;
+}
+@media (max-width: 1130px) {
+  .account-analytics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-analytics > div:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 780px) {
+  .finance-workspace aside {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .finance-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 4px;
+  }
+  .finance-tabs button {
+    flex-direction: column;
+    gap: 4px;
+    white-space: normal;
+    text-align: center;
+    padding: 6px 2px;
+    font-size: 13px;
+    min-height: 76px;
+    justify-content: center;
+  }
+  .finance-tabs .money-mark {
+    margin: 0;
+  }
+  .finance-more > summary {
+    padding: 6px;
+  }
+  .account-analytics,
+  .account-lower,
+  .plan-ideas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finance-workspace .fund-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .finance .finance-workspace .fund-strip button {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    min-width: 0;
+    gap: 4px;
+  }
+  .finance-workspace .fund-strip span:not(.money-mark) {
+    max-width: 100%;
+    font-size: 13px;
+  }
+  .finance-workspace .fund-strip strong {
+    font-size: 15px;
+    max-width: 100%;
+  }
+  .finance-workspace .fund-strip .money-mark svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+  }
+  .account-period .fnote {
+    order: 5;
+    width: 100%;
+    text-align: center;
+  }
+}
+
+.worth-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--line);
+  margin-bottom: 16px;
+}
+.finance .worth-strip button {
+  display: grid;
+  gap: 4px;
+  white-space: normal;
+  align-content: start;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+}
+.finance .worth-strip button:first-child {
+  background: linear-gradient(120deg, #0a594e, #087563);
+  color: white;
+}
+.finance .worth-strip button:first-child small {
+  color: #dbfff4;
+}
+.worth-strip small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.worth-strip strong {
+  font-size: clamp(15px, 1.27vw, 23px);
+  letter-spacing: -0.03em;
+}
+.finance .worth-strip button:hover {
+  box-shadow: inset 0 -3px #23b796;
+}
+@media (max-width: 780px) {
+  .worth-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .finance .worth-strip button {
+    padding: 9px;
+  }
+  .finance .worth-strip button:first-child {
+    grid-column: 1/-1;
+  }
+  .worth-strip small:last-child {
+    display: none;
+  }
+}
