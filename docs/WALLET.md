@@ -24,7 +24,7 @@ Enter a confirmed starting statement for each linked account, loan or receivable
 1. In Accounts or Investments, expand Action items. Check the date beside Show totals as of. Choose Enter balance beside the instrument. The form shows the value currently used across Finance.
 2. Enter the statement total in the instrument currency and its date. For EPF and PPF, contributions are a separate input. Use the checkbox only when the contribution figure matches the statement closing balance. Leaving the new balance blank keeps the existing valuation. Enter zero only for a confirmed zero.
 3. Review the effective value and date before approving. An earlier statement remains historical if a newer valuation exists. A same-date revision replaces the valuation used for that day and preserves its previous version in history. Include already posted transactions when replacing the balance. Later postings adjust the new total.
-4. Gross liquidity requires an open instrument with Liquid access, No lien and Confirmed funding eligibility. Check these fields against actual restrictions. Leave restricted or pledged balances excluded. Unallocated cash additionally subtracts approved earmarks. Missing rates or balances may leave a partial subtotal.
+4. For manual allocations, open a spendable account and confirm under More options that the money is available now. Leave it unchecked if uncertain. Saved restrictions still apply. Unallocated cash additionally subtracts approved earmarks. Missing rates or balances may leave a partial subtotal.
 5. Choose Sync now on a second device to read and validate the latest encrypted revision immediately. It keeps the current reporting date and filters. It does not post, backfill, refresh prices or write to the server. If offline, the existing view stays open. Finish pending edits before retrying.
 
 A dash marks a column that does not apply to the instrument. Unknown means a required input is missing. Review units and purchase cost for performance, dated FX for conversions, and essential budget amounts for reserves. Current position rows in reports use the same as-of calculation as the dashboard, including statements before the reporting period.
@@ -89,3 +89,9 @@ The read-only estimate uses the selected reporting date, currency and saved exch
 Choose Override on a goal to approve a manual amount from an eligible account. That goal then uses only confirmed allocations. Edit the amount or remove its last allocation to return to automatic estimates. Estimates never post transactions or change balances.
 
 Fixed deposit return at maturity is (maturity amount − invested principal including posted top-ups) divided by invested principal, expressed as a percentage over the full term. Confirm updated maturity proceeds after a top-up. Net worth and readiness use the current valuation. Select Needs review in Investments to open the affected holdings and choose a specific correction.
+
+## Home and missing figures
+
+On a trusted private browser, sign in and choose Reveal on the Home Finance card. This reads the encrypted wallet on demand and shows net worth, current month cash flow and approved goal count. Hide, changing tabs, a sign-out or 60 seconds will mask the summary. If this browser is unpaired, open Finance first. Never trust a shared browser.
+
+The five budget and cash flow cards open their missing input when unknown. The surplus shortcut first asks for missing income and then missing outflow. Posted savings and budget remaining use actual transactions. Missing conversion rates open the exchange rate or transaction that needs correction. No amounts are invented.

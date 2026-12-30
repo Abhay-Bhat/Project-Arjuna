@@ -13,8 +13,9 @@ const PrivateSync = (() => {
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  async function connect(onLock) {
+  async function connect(onLock, existingClient) {
     requireOk(cloudConfig.url && cloudConfig.publishableKey, "Supabase is not configured.");
+    if (!sdk && existingClient) sdk = existingClient;
     if (!sdk) {
       initializing ??= createCloudClient().catch((e) => {
         initializing = null;
