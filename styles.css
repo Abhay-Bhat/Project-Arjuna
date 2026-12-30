@@ -925,3 +925,8 @@ main.wrap .homechart {margin-top:var(--space);padding:var(--inset)}
 
 main.wrap .heading .back {margin:0}
 main.wrap>.panel {margin-top:var(--space)}
+
+article.card.financials {position:relative}
+article.card.financials h2 a::after {content:"";position:absolute;inset:0}
+#home-reveal {position:relative;z-index:1;margin-left:auto;color:var(--blue);background:var(--tint);padding:6px 12px;border-radius:8px}
+article.card.financials dd {overflow-wrap:anywhere}

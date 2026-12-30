@@ -57,6 +57,16 @@ function metrics(section) {
 }
 
 function card(section) {
+  if (section.id === "financials") return `<article class="card financials">
+    <img src="./assets/img/finance.jpg" alt="">
+    <div class="content">
+      <div class="title">${icon(section)}<h2><a href="./financials.html">Finance</a></h2>
+        <button id="home-reveal" type="button" aria-pressed="false">Reveal</button>
+      </div>
+      <p role="status">Private vault · hidden</p>
+      ${metrics(section)}
+    </div>
+  </article>`;
   return `<a class="card ${section.id}" href="./${section.id}.html">
     <img src="./assets/img/${section.image}.jpg" alt="">
     <div class="content">
@@ -75,6 +85,7 @@ const date = new Intl.DateTimeFormat("en", {
 }).format(new Date());
 
 function render() {
+  if (page === "index") HomeFinance.hide();
   document.querySelector("#account").textContent = state.account
     ? "Account"
     : studyCloud

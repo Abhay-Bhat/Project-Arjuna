@@ -113,3 +113,11 @@ Exercise adding two goals in different currencies and a card liability. How woul
 ## Investment colors
 
 Holding amounts, percentage returns and the combined unrealized result use green for positive values and red for losses. Masked, unknown and rounded zero figures remain neutral. Synthetic Edge checks cover both themes and a change from gain to loss.
+
+## Home reveal and source input shortcuts
+
+Home reads the wallet only on explicit reveal, using the active client, verified owner and existing trusted browser key. No decrypted balance cache or new database fields. Unknown budget and savings cards lead to their source forms. Ordinary edits preserve the three funding flags and no longer generate tasks for them. A single optional confirmation covers manual funding.
+
+Browser tests exercise trusted reveal, wrong-owner masking, hiding, missing-input routes and the manual cash confirmation. Exercise testing a sign-out during an in-flight reveal. What prevents the late response from restoring private content?
+
+Local SVG icons distinguish Finance metrics, payment categories, goals and all 15 UPSC tabs. The mobile UPSC selector shows the current view icon. No account or institution names are sent to an external image provider.

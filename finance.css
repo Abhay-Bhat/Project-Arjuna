@@ -1212,3 +1212,20 @@ dialog:has(.sheet-editor) {
   outline: 2px solid var(--mint);
   outline-offset: 3px;
 }
+
+.goal-grid h3,
+.worth-strip small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.worth-strip .money-mark svg {
+  width: 21px;
+  height: 21px;
+  padding: 2px;
+  border-radius: 5px;
+}
+.finance .worth-strip button:first-child svg {
+  stroke: white;
+  background: #ffffff20;
+}

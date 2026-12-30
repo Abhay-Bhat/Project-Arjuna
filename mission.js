@@ -26,6 +26,29 @@ const MissionUI = (() => {
     "Analytics",
     "Exam Cycle",
   ];
+  const tabArt = {
+    Overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+    Roadmap: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16",
+    Curriculum: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+    Coaching: "M2 8l10-5 10 5-10 5zM6 10v6q6 5 12 0v-6m4-2v9",
+    Planner: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15l3 3 5-5",
+    "Current Affairs":
+      "M5 4h16v15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8h3zm4 4h4v5H9zm7 0h2m-2 4h2m-9 5h9",
+    Revision: "M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2",
+    "PYQs & Tests": "M7 5H4v16h16V5h-3M8 3h8v4H8zM8 14l3 3 5-6",
+    "Mains Practice": "M3 21l2-6L17 3l4 4L9 19zM14 6l4 4M4 21h17",
+    Sociology:
+      "M12 3a3 3 0 1 0 .01 0M7 21v-4a5 5 0 0 1 10 0v4M5 6a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M2 20v-3q0-2 2-2m18 5v-3q0-2-2-2",
+    CSAT: "M5 2h14v20H5zM8 6h8v3H8zm0 7h1m3 0h1m3 0h.1M8 17h1m3 0h1m3 0h.1",
+    Resources: "M2 6h7l2 2h11v12H2zM2 11h20",
+    Mentor: "M3 4h18v13H9l-6 4zM7 9h10M7 13h6",
+    Analytics: "M3 20h18M6 16v-5m6 5V4m6 12V8",
+    "Exam Cycle": "M12 3a9 9 0 1 0 .01 0M12 7v5l4 2",
+  };
+  const tabIcon = (t) =>
+    '<svg class="study-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' +
+    tabArt[t] +
+    '"/></svg>';
   const slug = (s) => s.toLowerCase().replace(/[^a-z]+/g, "-");
   const dow = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const h = (n) => +(n / 60).toFixed(1) + " h";
@@ -1432,6 +1455,7 @@ const MissionUI = (() => {
       btn("Planner", "planner", "", "primary") +
       "</div></div>" +
       '<div class="msselect">' +
+      tabIcon(tab) +
       pick(
         "view",
         "UPSC section",
@@ -1448,6 +1472,7 @@ const MissionUI = (() => {
             '" ' +
             (t === tab ? 'aria-current="page"' : "") +
             ">" +
+            tabIcon(t) +
             e(t) +
             "</a>",
         )
