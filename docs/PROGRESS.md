@@ -121,3 +121,7 @@ Home reads the wallet only on explicit reveal, using the active client, verified
 Browser tests exercise trusted reveal, wrong-owner masking, hiding, missing-input routes and the manual cash confirmation. Exercise testing a sign-out during an in-flight reveal. What prevents the late response from restoring private content?
 
 Local SVG icons distinguish Finance metrics, payment categories, goals and all 15 UPSC tabs. The mobile UPSC selector shows the current view icon. No account or institution names are sent to an external image provider.
+
+## Account transaction history
+
+Account cards open all linked entries and reuse the shared edit, review and save flow. No new tables, financial data or account-specific copies. Browser fixtures verify preselection, global visibility, transfer membership, isolation, editing and deletion controls. Exercise reversing a transfer. Which views must reflect a change to its destination?
