@@ -227,7 +227,7 @@ const Money = (() => {
     "Other asset",
   ];
   function holdingAt(data, asset, date, cutoff) {
-    let units = decimal(asset.quantity),
+    let units = decimal(asset.kind === "Gold" ? asset.weight : asset.quantity),
       cost = decimal(asset.costBasis);
     const events = active(data)
       .filter(
@@ -255,13 +255,14 @@ const Money = (() => {
           r.date >= asset.date,
         "Choose a holding with known starting units in the payment currency and enter a valid quantity and date.",
       );
+      if (buy && units === 0n && cost === null) cost = 0n;
       units += buy ? qty : -qty;
       requireValue(units >= 0n, "You cannot redeem more units than you hold.");
-      if (cost !== null) {
+      if (!units) cost = 0n;
+      else if (cost !== null) {
         if (buy) cost += decimal(r.amount) + (decimal(r.fee) || 0n);
-        else if (!units) cost = 0n;
         else if (known(r.disposedCost)) cost -= decimal(r.disposedCost);
-        else cost = null;
+        else cost = div(cost * units, units + qty);
         requireValue(cost === null || cost >= 0n, "Disposal cost exceeds remaining cost.");
       }
     }
@@ -321,10 +322,21 @@ const Money = (() => {
           native += liability ? -delta : delta;
         }
         const events = trades.get(a.id) || [];
-        const { units, cost } = holdingAt(events, a, date);
+        const { units, cost: bookCost } = holdingAt(events, a, date);
+        let cost = bookCost;
+        if (["FD", "PPF", "EPF"].includes(a.kind)) {
+          // Opening principal is independent of later statement valuations.
+          const principal = decimal(a.kind === "FD" ? a.principal : a.costBasis);
+          const deposits = (byAccount.get(a.id) || []).filter((p) => p.date >= a.date);
+          cost =
+            known(principal) && a.date <= date
+              ? principal + sum(deposits.map((p) => p.amount))
+              : null;
+        }
         if (known(units) && known(native) && snap) {
           const oldUnits = holdingAt(events, a, snap.date, snap.balanceAt || snap.created).units;
-          if (known(snap.unitPrice)) native = mul(units, decimal(snap.unitPrice));
+          if (known(snap.unitPrice) && a.kind !== "Gold")
+            native = mul(units, decimal(snap.unitPrice));
           else if (units !== oldUnits) native = oldUnits ? div(native * units, oldUnits) : null;
         }
         const converted = convert(native, a.currency, base, rate);

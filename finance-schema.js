@@ -52,8 +52,8 @@ const FinanceSchema = (() => {
     FD:
       common +
       " principal rate compounds periods elapsed maturity maturityValue settlement tax renewal dependency",
-    PPF: common + " openingFY maturity contribution dependency",
-    EPF: common + " employer exit trust service eps contribution kyc",
+    PPF: common + " openingFY maturity contribution dependency costBasis",
+    EPF: common + " employer exit trust service eps contribution kyc costBasis",
     Equity: security,
     Fund: security + " sip mandate",
     International: security + " broker withholding estate portability",
@@ -111,7 +111,18 @@ const FinanceSchema = (() => {
     secured: ["Unknown", "Yes", "No"],
     action: ["Buy", "Sell", "Distribution", "Split"],
     approval: ["Pending", "Confirmed", "Rejected"],
-    goalType: ["Emergency", "Marriage", "Villa", "Land", "Transition", "FI", "Education", "Other"],
+    goalType: [
+      "Emergency",
+      "Property",
+      "Retirement",
+      "Marriage",
+      "Villa",
+      "Land",
+      "Transition",
+      "FI",
+      "Education",
+      "Other",
+    ],
     scenario: ["Base", "Conservative", "Stress", "Leave", "Salary loss", "Market drawdown"],
     gate: ["Marriage", "Villa", "Resignation", "Land"],
     country: ["India", "UAE", "Other"],
@@ -124,7 +135,7 @@ const FinanceSchema = (() => {
     );
   const dates = "date start due exit expiry maturity verified effective checked".split(" ");
   const refs = {
-    investment: ["Equity", "Fund", "International"],
+    investment: ["Equity", "Fund", "International", "Gold"],
     counterpart: ["Loan", "Other asset"],
     recurring: ["Recurring"],
     account: Money.assets,

@@ -217,3 +217,44 @@ for (const kind of ["EPF", "PPF", "FD"]) {
   assert.equal(M.worth(start, currency, asof).net, 0n);
   assert.equal(M.worth([...start, entry("use", "b", "Expense", "15")], currency, asof).net, -D(15));
 }
+
+{
+  const sale = {
+    ...entry("sale", "cash", "Investment redemption", "40"),
+    quantity: "4",
+    investment: "share",
+  };
+  const position = (entries) =>
+    M.worth([bank, stock, valuation, ...entries], currency, asof).items.find(
+      (i) => i.a.id === "share",
+    );
+  assert.equal(position([sale]).cost, D(54));
+  assert.equal(position([{ ...sale, disposedCost: "35" }]).cost, D(55));
+  assert.equal(position([{ ...sale, deleted: true }]).cost, D(90));
+  assert.equal(position([purchase]).cost, D(110));
+  for (const kind of ["FD", "EPF", "PPF"]) {
+    const deposit = make("dep", kind, kind === "FD" ? { principal: "50" } : { costBasis: "50" });
+    const topup = entry("top", "cash", "Transfer", "15", "dep");
+    const statement = make("value", "Snapshot", { date: asof, account: "dep", amount: "70" });
+    const value = (r) =>
+      M.worth([bank, deposit, statement, r], currency, asof).items.find((i) => i.a.id === "dep");
+    assert.equal(value(topup).cost, D(65));
+    assert.equal(value(topup).native, D(70));
+    assert.equal(value({ ...topup, amount: "10" }).cost, D(60));
+    assert.equal(value({ ...topup, deleted: true }).cost, D(50));
+  }
+}
+
+{
+  const gold = make("metal", "Gold", { weight: "10", costBasis: "50", karat: "18" });
+  const price = make("metal-value", "Snapshot", {
+    account: "metal",
+    amount: "75",
+    unitPrice: "10",
+  });
+  const buy = { ...purchase, investment: "metal" };
+  const item = M.worth([bank, gold, price, buy], currency, asof).items[1];
+  assert.equal(item.units, D(12));
+  assert.equal(item.native, D(90));
+  assert.equal(item.cost, D(70));
+}

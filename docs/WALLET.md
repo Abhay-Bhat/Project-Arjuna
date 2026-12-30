@@ -63,3 +63,21 @@ Choose + Transaction and Transfer. Select the payment account and receiving depo
 Selecting shares or a fund in the quick transfer form opens Investment purchase. Enter the units bought and use an account in the holding currency. Holdings use their saved price. Market value may differ from purchase cost. A pending transaction has no effect until posted.
 
 An unused credit card has zero outstanding debt. Enter zero in the debt field, or enter the entire limit as available credit. The limit itself is never an asset.
+
+## Reading Investments
+
+Expand a type to see its holdings. The heading subtotal uses the dashboard currency. Each row uses the holding currency and shows its converted current value when different. Choose a current value to record a statement or use Refresh prices for supported instruments. An old or unavailable quote needs review.
+
+Invested cost for shares and funds starts with the original invested amount. Purchases add cost and fees. Sales remove the specified disposed cost or, if omitted, the proportional weighted average cost. Gold uses its recorded purchase cost. Fixed deposits use principal. For EPF and PPF, Add cost opens the optional total paid in before tracked transfers. Exclude interest and payments already recorded as transfers. A closing balance alone cannot establish this figure.
+
+Gain equals current value less remaining invested cost. Return divides that gain by positive invested cost. This is a simple unrealized percentage, excluding distributions, realized proceeds and tax. It is not annualized. Portfolio gains and return use only positions with both values in the reporting currency, at the same reporting exchange rate. The coverage count indicates how many are included. A later balance statement replaces earlier valuations while posted contributions continue to count toward cost.
+
+## Editing and funding
+
+Use the labeled cells in each edit form like a spreadsheet row. More options retains the less common fields. Review changes before approving. In Accounts, open a card and choose Delete account, Delete card or Delete loan. Confirm the exact records. The account and its balance snapshots go to Trash together. Restore the account to recover its grouped snapshots. Linked transactions and allocations block deletion until reassigned or removed.
+
+In + Transaction, select the paying account. In Category or investment, choose the entry starting with Invest and the holding name. Deposits use Transfer. Stocks, funds and gold use Investment purchase. Use grams for gold of the same purity. Select a different holding for a different purity. Charges and quantities belong on the same transaction. Review the before and after balances.
+
+In Plans & suggestions, set current costs for Property, Marriage, Retirement and Education. Property includes Villa and Land. Retirement includes FI. Approve a goal and allocate funds from eligible accounts with current balances. Readiness divides backed allocations by the target at today's prices. It measures earmarked funding, not forecast growth or pension adequacy. A goal with no allocations has zero earmarked. Unknown or stale coverage needs review. Review an earlier goal's target if it was entered in future prices.
+
+Holdings below cost appears only for individual negative unrealized gains. Check the valuation date before relying on an alert.
