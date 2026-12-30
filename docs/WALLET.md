@@ -95,3 +95,9 @@ Fixed deposit return at maturity is (maturity amount − invested principal incl
 On a trusted private browser, sign in and choose Reveal on the Home Finance card. This reads the encrypted wallet on demand and shows net worth, current month cash flow and approved goal count. Hide, changing tabs, a sign-out or 60 seconds will mask the summary. If this browser is unpaired, open Finance first. Never trust a shared browser.
 
 The five budget and cash flow cards open their missing input when unknown. The surplus shortcut first asks for missing income and then missing outflow. Posted savings and budget remaining use actual transactions. Missing conversion rates open the exchange rate or transaction that needs correction. No amounts are invented.
+
+## Transactions by account
+
+Select a bank, wallet or credit card to see its full history. Choose + Transaction to start with that account selected. Use Edit account or Edit card for the account details. Loans show linked borrowing records and offer Record borrowing with the loan selected.
+
+Transactions defaults to All dates and returns to that view after a save. Selected period shows posted entries in the dashboard date range. Planned and future entries are labeled in the full list. A transfer has one shared record visible from both accounts. Editing or deleting it changes that same record everywhere.
