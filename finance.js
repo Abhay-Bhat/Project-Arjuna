@@ -1964,7 +1964,7 @@ const Finance = (() => {
           "Invested",
           "Current value",
           "Gain / loss",
-          "Return",
+          fd ? "Return at maturity" : "Return",
           "Actions",
         ];
         const body = table(
@@ -1972,7 +1972,11 @@ const Finance = (() => {
           list.map((i) => {
             const { a, cost, native } = i;
             const gain = known(cost) && known(native) ? native - cost : null;
-            const rate = known(gain) && cost > 0n ? M.div(gain * 100n * M.unit, cost) : null;
+            const rate = fd
+              ? P.maturityReturn(cost, D(a.maturityValue))
+              : known(gain) && cost > 0n
+                ? M.div(gain * 100n * M.unit, cost)
+                : null;
             const missing = !known(cost) ? "Enter invested cost" : "Update value";
             return [
               "<strong>" +
@@ -2078,7 +2082,7 @@ const Finance = (() => {
           button("allExcel", "Export Excel"),
         ) +
           note(
-            "Select a type to collapse it. Return is gain divided by invested cost, before tax and excluding distributions. Use Refresh prices or select a value to update it.",
+            "Select a type to collapse it. FD return uses maturity proceeds less invested cost, divided by cost, over the full term. Other returns use current value.  Use Refresh prices or select a value to update it.",
           ) +
           note(quoteMessage) +
           actionItems({ ...w, items: shown }) +
@@ -2150,7 +2154,38 @@ const Finance = (() => {
       "</section>"
     );
   }
+  function reviewIssues(items) {
+    if (masked) return [];
+    const fx = M.latest(of("FX"), asof);
+    const stale = (date) =>
+      date && (Date.parse(asof) - Date.parse(date)) / dayMs > doc.settings.stale;
+    return items.flatMap((i) => {
+      const a = i.a,
+        actions = [];
+      if (!known(i.cost) && !["Property", "Other asset"].includes(a.kind))
+        actions.push(button("addCost", "Missing cost", a.id));
+      if (!known(i.native) || stale(i.snap?.date))
+        actions.push(
+          button(
+            "reviewValue",
+            known(i.native) ? "Update stale value" : "Enter current value",
+            a.id,
+          ),
+        );
+      if (
+        a.currency !== doc.settings.base &&
+        ((!known(i.amount) && known(i.native)) || !fx || stale(fx.date))
+      )
+        actions.push(button("quick", "Update exchange rate", "FX"));
+      if (a.kind === "FD" && !known(a.maturityValue))
+        actions.push(button("maturityInput", "Enter maturity amount", a.id));
+      return actions.length
+        ? ["<li><strong>" + e(a.label) + "</strong>" + tools(...actions) + "</li>"]
+        : [];
+    });
+  }
   function investmentTotals(items) {
+    const issues = reviewIssues(items);
     const values = items.map((i) => i.amount).filter(known);
     const priced = items.filter((i) => known(i.native) && known(i.cost));
     const costs = priced
@@ -2160,32 +2195,43 @@ const Finance = (() => {
     const gains = priced
       .map((i) => M.convert(i.native - i.cost, i.a.currency, doc.settings.base, stats().w.rate))
       .filter(known);
-    return tiles(
-      tile(
-        "Known investment value",
-        amount(values.length ? M.sum(values) : null),
-        values.length + " of " + items.length + " valued",
-      ),
-      tile(
-        "Invested cost",
-        amount(invested),
-        costs.length + " of " + items.length + " with cost and value",
-      ),
-      tile(
-        "Unrealized gain / loss",
-        amount(gains.length ? M.sum(gains) : null),
-        invested > 0n && !masked
-          ? T(M.div(M.sum(gains) * 100n * M.unit, invested), 2) +
-              "% return · " +
-              gains.length +
-              " holdings"
-          : "Requires cost and value",
-      ),
-      tile(
-        "Needs review",
-        String(items.filter((i) => i.stale || !known(i.amount) || !known(i.cost)).length),
-        "Missing cost, missing value or stale price",
-      ),
+    return (
+      tiles(
+        tile(
+          "Known investment value",
+          amount(values.length ? M.sum(values) : null),
+          values.length + " of " + items.length + " valued",
+        ),
+        tile(
+          "Invested cost",
+          amount(invested),
+          costs.length + " of " + items.length + " with cost and value",
+        ),
+        tile(
+          "Unrealized gain / loss",
+          amount(gains.length ? M.sum(gains) : null),
+          invested > 0n && !masked
+            ? T(M.div(M.sum(gains) * 100n * M.unit, invested), 2) +
+                "% return · " +
+                gains.length +
+                " holdings"
+            : "Requires cost and value",
+        ),
+        issues.length
+          ? '<button type="button" class="ftile review-trigger" data-fin="reviewHoldings" aria-controls="review-list" aria-expanded="false"><small>Needs review</small><strong>' +
+              issues.length +
+              "</strong><span>Show holdings and fixes →</span></button>"
+          : tile(
+              "Needs review",
+              masked ? "—" : "0",
+              masked ? "Reveal to review" : "No outstanding items",
+            ),
+      ) +
+      (issues.length
+        ? '<section class="finance-tasks" id="review-list" tabindex="-1" hidden><h3>Investments to review</h3><ul>' +
+          issues.join("") +
+          "</ul></section>"
+        : "")
     );
   }
   function nextSteps(w, b, target) {
@@ -2291,13 +2337,27 @@ const Finance = (() => {
     const { w } = stats(),
       data = rows(),
       base = doc.settings.base;
+    const estimate = P.coverage(data, base, asof, doc.settings.stale);
     return panel(
       "Goal readiness · today’s money",
       note(
-        "Use what each goal would cost today. Progress counts approved allocations backed by current, eligible balances on " +
+        "Estimated from saved values as of " +
           asof +
-          ". Unallocated savings are not counted twice.",
+          ". Manual allocations take priority. EPF and PPF count toward retirement only. Other balances after debt are split across approved goals in proportion to their remaining targets.",
       ) +
+        note(
+          estimate.missingDebt
+            ? "Update missing debt balances or exchange rates to calculate automatic coverage."
+            : "Shared pool " +
+                amount(estimate.pool) +
+                " · Retirement only " +
+                amount(estimate.pension) +
+                " · " +
+                estimate.excluded +
+                " excluded · " +
+                estimate.stale +
+                " stale values used. These are estimates, not spendable cash.",
+        ) +
         '<div class="goal-grid">' +
         Object.entries(priorities)
           .map(([title, types]) => {
@@ -2314,14 +2374,12 @@ const Finance = (() => {
               ),
             );
             const saved = sumIfKnown(
-              group.map((g) => {
-                const allocated = of("Allocation").some(
-                  (a) => a.goal === g.id && a.status === "Approved" && a.date <= asof,
-                );
-                return allocated
-                  ? M.convert(P.goal(data, g, asof, w.rate).funded, g.currency, currency, w.rate)
-                  : 0n;
-              }),
+              group.map((g) =>
+                M.convert(estimate.byGoal.get(g.id)?.funded, g.currency, currency, w.rate),
+              ),
+            );
+            const overrides = estimate.allocations.filter((a) =>
+              group.some((g) => g.id === a.goal),
             );
             const pct = target > 0n && known(saved) ? M.div(saved * 100n * M.unit, target) : null;
             return (
@@ -2336,6 +2394,15 @@ const Finance = (() => {
                     ? "Approve target"
                     : "Set target") +
               "</strong>" +
+              (group.length
+                ? note(
+                    overrides.length
+                      ? group.every((g) => estimate.byGoal.get(g.id)?.manual)
+                        ? "Manual allocation"
+                        : "Manual and estimated"
+                      : "Automatic estimate",
+                  )
+                : "") +
               (known(pct)
                 ? '<progress max="100" value="' +
                   T(pct > 100n * M.unit ? 100n * M.unit : pct, 2) +
@@ -2355,11 +2422,19 @@ const Finance = (() => {
                   )) +
               tools(
                 ...goals.map((g) => button("edit", g.label, g.id)),
+                ...overrides.flatMap((a) => [
+                  button("edit", "Edit " + amount(D(a.amount), a.currency), a.id),
+                  button("delete", "Remove allocation", a.id),
+                ]),
                 !goals.length ? button("setGoal", "Set target", title) : "",
                 ...group.map((g) =>
                   button(
                     "fundGoal",
-                    group.length === 1 ? "Allocate funds" : "Fund " + g.label,
+                    group.length === 1
+                      ? overrides.length
+                        ? "Add allocation"
+                        : "Override"
+                      : "Fund " + g.label,
                     g.id,
                   ),
                 ),
@@ -3630,7 +3705,7 @@ const Finance = (() => {
   function goalView() {
     const { w } = stats();
     return panel(
-      "Funding against targets",
+      "Confirmed allocations",
       note(
         "Only approved allocations backed by current, eligible assets count. Missing evidence keeps readiness open.",
       ) +
@@ -4367,6 +4442,17 @@ const Finance = (() => {
     if (["login", "create"].includes(a) || (a === "restore" && !key))
       return cloudConfig.url ? undefined : authenticate(a);
     if (!key) return;
+    if (a === "reviewHoldings") {
+      const list = q("#review-list");
+      if (!list || masked) return;
+      list.hidden = !list.hidden;
+      q(".review-trigger").setAttribute("aria-expanded", String(!list.hidden));
+      if (!list.hidden) {
+        list.focus();
+        list.scrollIntoView({ block: "center" });
+      }
+      return;
+    }
     if (a === "syncNow") return syncRead(true);
     if (a === "lock") return lock();
     if (a === "forget" && key.trusted) {
@@ -4475,7 +4561,7 @@ const Finance = (() => {
       range = a === "month" ? "Month" : "Day";
       return action("go", "Wallet");
     }
-    if (a === "value") {
+    if (a === "value" || a === "reviewValue") {
       const item = find(v),
         snap = of("Snapshot").find((s) => s.date === asof && s.account === v);
       return edit("Snapshot", snap, {
@@ -4703,6 +4789,11 @@ const Finance = (() => {
     }
     const r = find(v);
     if (!r) return;
+    if (a === "maturityInput") {
+      edit(r.kind, r);
+      q('[name="maturityValue"]', dialog)?.focus();
+      return;
+    }
     if (a === "addCost") {
       edit(r.kind, r);
       const input = dialog.querySelector('[name="costBasis"],[name="principal"]');
