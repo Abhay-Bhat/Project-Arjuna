@@ -291,6 +291,7 @@ async function fixture() {
     assert((await p.locator("#fbody").innerText()).includes("AED 78.00"));
     await go("Wallet");
     await p.click(".fund-strip [data-key=bank]");
+    await p.click("dialog [data-fin=edit][data-key=bank]");
     await p.getByText("Delete account", { exact: true }).click();
     await p.getByText("Move to Trash", { exact: true }).click();
     await p.waitForSelector("dialog", { state: "hidden" });
@@ -301,6 +302,7 @@ async function fixture() {
     await go("Wallet");
     await p.locator(".fund-strip").getByText("AED 100.00").waitFor();
     await p.click(".fund-strip [data-key=bank]");
+    await p.click("dialog [data-fin=edit][data-key=bank]");
     await p.locator("dialog summary").filter({ hasText: "More options" }).click();
     assert.equal(
       await p.locator("dialog [name=access],dialog [name=lien],dialog [name=eligible]").count(),
@@ -353,7 +355,9 @@ async function fixture() {
     const preview = await p.locator("dialog").innerText();
     for (const value of ["90.00", "88.00", "202.00"]) assert(preview.includes(value));
     await p.keyboard.press("Escape");
-    await click("quick");
+    await p.click(".fund-strip [data-key=bank]");
+    await p.click("dialog [data-fin=accountEntry]");
+    assert.equal(await p.inputValue("dialog [name=account]"), "bank");
     await p.selectOption("[name=flow]", "Expense");
     await p.fill("[name=label]", "Fixture test purchase");
     await p.fill("[name=amount]", "4.50");
@@ -409,6 +413,7 @@ async function fixture() {
     await p.keyboard.press("Escape");
     await balances.getByText("AED 93.50").waitFor();
     await p.click(".fund-strip [data-key=bank]");
+    await p.click("dialog [data-fin=edit][data-key=bank]");
     await p.fill("[name=balanceValue]", "93.50");
     await approve();
     await go("Plan");
@@ -449,13 +454,44 @@ async function fixture() {
       );
       if (Number(doc.rows.find((r) => r.kind === "Recurring").amount) !== 6.5)
         throw Error("Schedule failed");
-      doc.rows.find((r) => r.kind === "Entry").label = "Remote update";
+      const entry = doc.rows.find((r) => r.kind === "Entry");
+      entry.label = "Remote update";
+      doc.rows.push(
+        {
+          ...doc.rows.find((r) => r.id === "bank"),
+          id: "second",
+          label: "Second bank",
+          history: [],
+        },
+        {
+          ...entry,
+          id: "between",
+          label: "Between accounts",
+          flow: "Transfer",
+          amount: "1",
+          to: "second",
+          recurring: null,
+          history: [],
+        },
+      );
       row.revision++;
       row.envelope.box = await FinanceVault.seal(k.key, doc, k.tag + ":" + row.revision);
     }, recovery);
     const remoteCopy = await p.evaluate(() => JSON.stringify(row));
     await click("syncNow");
     await p.getByText("Remote update", { exact: false }).first().waitFor();
+    assert.equal(await p.locator("#fbody tr").filter({ hasText: "Between accounts" }).count(), 1);
+    for (const id of ["bank", "second"]) {
+      await p.click(".fund-strip [data-key=" + id + "]");
+      assert.equal(await p.locator("dialog tr").filter({ hasText: "Between accounts" }).count(), 1);
+      assert.equal(
+        await p.locator("dialog tr").filter({ hasText: "Remote update" }).count(),
+        id === "bank" ? 1 : 0,
+      );
+      await p.click("dialog [data-fin=accountEntry]");
+      assert.equal(await p.inputValue("dialog [name=account]"), id);
+      await p.keyboard.press("Escape");
+    }
     await click("syncNow");
     await p.waitForFunction(() =>
       document.querySelector("output").textContent.includes("Already up to date"),
