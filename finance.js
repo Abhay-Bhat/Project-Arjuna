@@ -1379,9 +1379,7 @@ const Finance = (() => {
       items
         .map(({ a, native }, index) => {
           const icon =
-            a.kind === "Account" && /cash|wallet/i.test(a.accountType || a.label)
-              ? "Wallet"
-              : a.kind;
+            a.kind === "Account" && /cash|wallet/i.test(a.accountType || a.label) ? "Cash" : a.kind;
           const hint = !known(native)
             ? "Add statement balance"
             : a.kind === "Card" && known(a.limit)
@@ -1689,6 +1687,16 @@ const Finance = (() => {
     );
   }
   const symbols = {
+    cash: "M2 5h20v14H2zM12 8a4 4 0 1 0 .01 0M5 9h1m12 6h1",
+    book: "M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14",
+    heart: "M12 21 3 12C-2 5 7 1 12 7c5-6 14-2 9 5z",
+    health: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+    rings: "M9 6a7 7 0 1 0 .01 0M15 6a7 7 0 1 0 .01 0M10 3h4",
+    pension: "M2 17h20M6 17a6 6 0 0 1 12 0M12 3v4M3 7l3 3m15-3-3 3M6 21h12",
+    transfer: "M3 7h17l-4-4m5 14H4l4 4",
+    bill: "M5 3h14v18l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6",
+    coins:
+      "M3 6a6 3 0 1 0 12 0 6 3 0 1 0-12 0v9q0 3 5 3M3 11q0 3 5 3m3 0a5 3 0 1 0 10 0 5 3 0 1 0-10 0v5q5 4 10 0v-5",
     bank: "M2 9L12 3l10 6H2Zm2 12h16M6 12v6m6-6v6m6-6v6",
     chart: "M3 19h18M5 16v-4m6 4V8m6 8V4M3 9l6-5 4 1 6-3",
     fund: "M10 3a9 9 0 1 0 11 11H10ZM14 3v7h7a9 9 0 0 0-7-7Z",
@@ -1706,6 +1714,23 @@ const Finance = (() => {
   const identities = new Map(
     Object.entries({
       Account: ["#0d9488", "bank", "Bank & cash"],
+      Cash: ["#11956b", "cash"],
+      Education: ["#2877d5", "book"],
+      Retirement: ["#c46712", "pension"],
+      Marriage: ["#cb4986", "rings"],
+      Healthcare: ["#c6334a", "health"],
+      Family: ["#b74c90", "heart"],
+      Travel: ["#1891ab", "globe"],
+      Lifestyle: ["#8360cf", "shop"],
+      Transfer: ["#258baf", "transfer"],
+      Investment: ["#2679c9", "chart"],
+      "Financial charges": ["#d26d26", "bill"],
+      "Net worth": ["#159679", "coins"],
+      "Partial net worth": ["#159679", "coins"],
+      "Account balances": ["#2187bb", "bank"],
+      Investments: ["#6553ce", "chart"],
+      Debt: ["#d34d64", "card"],
+      "Available for goals": ["#11946a", "goal"],
       Equity: ["#3979ef", "chart", "Stocks"],
       Fund: ["#9265e8", "fund", "Mutual funds"],
       FD: ["#0891b2", "vault", "Fixed deposits"],
@@ -1718,7 +1743,7 @@ const Finance = (() => {
       Property: ["#76a326", "home", "Property"],
       Shopping: ["#cc559d", "shop"],
       "Daily expenses": ["#ea842c", "wallet"],
-      "Recurring bills": ["#8055da", "vault"],
+      "Recurring bills": ["#8055da", "bill"],
       Expense: ["#e05551", "out"],
       Income: ["#07996c", "in"],
       Received: ["#07996c", "in"],
@@ -2127,6 +2152,7 @@ const Finance = (() => {
       '<button type="button" data-fin="go" data-key="' +
       target +
       '"><small>' +
+      emblem(title, false) +
       e(title) +
       "</small><strong>" +
       e(empty || amount(total)) +
@@ -2305,7 +2331,7 @@ const Finance = (() => {
     else if (!known(w.free) || w.items.some((i) => i.liquid && (!known(i.free) || i.stale)))
       add(
         "Verify accessible cash",
-        "Check the latest balances, eligibility and exchange rates before measuring your reserve.",
+        "Check the latest confirmed cash balances and exchange rates before measuring your reserve.",
         "Snapshot",
         "Review balances",
       );
@@ -2398,6 +2424,7 @@ const Finance = (() => {
             const pct = target > 0n && known(saved) ? M.div(saved * 100n * M.unit, target) : null;
             return (
               "<article><h3>" +
+              emblem(title, false) +
               e(title) +
               "</h3><strong>" +
               (known(pct)
@@ -2711,9 +2738,9 @@ const Finance = (() => {
       EPF: ["contribution"],
       PPF: ["contribution"],
     }[k];
-    const keys = S.keys(k),
+    const keys = S.keys(k).filter((n) => !fundingFlags.includes(n)),
       fields = (list) => list.map((n) => field(k, n, data)).join("");
-    if (!primary) return fields(keys);
+    if (!primary) return fields(keys) + fundingOption(k, data);
     const core = ["label", "currency", "date", ...primary];
     const extra = keys.filter((n) => !core.includes(n));
     return (
@@ -2726,6 +2753,7 @@ const Finance = (() => {
         : "") +
       '<div class="ffields">' +
       fields(extra) +
+      fundingOption(k, data) +
       "</div></details><div>"
     );
   }
@@ -2881,6 +2909,12 @@ const Finance = (() => {
             }
           }
         }
+        if (!quick && S.keys(k).includes("access")) {
+          for (const key of fundingFlags) v[key] = data[key];
+          if (v.spendable)
+            Object.assign(v, { access: "Liquid", eligible: "Confirmed", lien: "No" });
+          else if (confirmedCash(data)) v.eligible = null;
+        }
         const record = revise({ ...(quick ? quickRecord(k, v) : v), kind: k }, old);
         if (
           k === "Snapshot" &&
@@ -3029,7 +3063,7 @@ const Finance = (() => {
               table(
                 ["Field", "Value"],
                 S.keys(k)
-                  .filter((x) => record[x])
+                  .filter((x) => record[x] && !fundingFlags.includes(x))
                   .map((x) => [e(S.title(k, x)), e(find(record[x])?.label || record[x])]),
               ),
             commit,
@@ -3086,7 +3120,7 @@ const Finance = (() => {
           : !item || item.stale || !known(item.native)
             ? "Update the dated balance in Accounts or Investments before allocating funds."
             : !item.liquid
-              ? "Check access, eligibility and lien in More options for this holding."
+              ? "Choose a spendable account. You can confirm available money under More options on its account card."
               : "Available after allocations: " + amount(item.free, account.currency);
       };
       f.elements.date.onchange = f.elements.account.onchange;
@@ -3243,7 +3277,14 @@ const Finance = (() => {
                         S.keys(k)
                           .filter(
                             (x) =>
-                              !["label", "date", "status", "source", "notes"].includes(x) && r[x],
+                              ![
+                                "label",
+                                "date",
+                                "status",
+                                "source",
+                                "notes",
+                                ...fundingFlags,
+                              ].includes(x) && r[x],
                           )
                           .slice(0, 3)
                           .map((x) => S.title(k, x) + " " + (find(r[x])?.label || r[x]))
@@ -3501,19 +3542,19 @@ const Finance = (() => {
     return alerts;
   }
   const dayMs = 86400000;
-  function eligibility(i) {
-    const a = i.a;
-    if (["Loan", "Card"].includes(a.kind)) return "Debt";
-    if (a.status === "Closed") return "Closed account";
-    if (a.lien === "Yes") return "Pledged";
-    if (a.access === "Restricted") return "Restricted";
-    if (a.eligible === "Ineligible") return "Ineligible";
-    if (i.liquid) return "";
+  const fundingFlags = ["access", "eligible", "lien"];
+  const confirmedCash = (r) =>
+    r?.access === "Liquid" && r.eligible === "Confirmed" && r.lien === "No";
+  function fundingOption(k, r) {
+    if (!S.keys(k).includes("access")) return "";
+    if (r.lien === "Yes" || r.access === "Restricted" || r.eligible === "Ineligible")
+      return note(
+        "This holding has a saved restriction. Its balance is excluded from cash available for manual allocations.",
+      );
     return (
-      ["access", "lien", "eligible"]
-        .filter((k) => !a[k] || a[k] === "Unknown")
-        .map((k) => S.title(a.kind, k))
-        .join(", ") + " to verify"
+      '<label class="balance-confirm"><input type="checkbox" name="spendable" ' +
+      (confirmedCash(r) ? "checked" : "") +
+      "><span>I can use this money now, without selling an investment or releasing a guarantee. Only confirm this to use the balance for manual goal allocations.</span></label>"
     );
   }
   function actionItems(w) {
@@ -3579,16 +3620,6 @@ const Finance = (() => {
           "Review value",
           a.id,
         );
-      if (eligibility(i).endsWith("to verify"))
-        add(
-          a.label,
-          "Review " +
-            eligibility(i).replace(" to verify", "") +
-            ". Count only accessible funds with no lien and confirmed funding eligibility.",
-          "edit",
-          "Review access",
-          a.id,
-        );
       if (
         ["Equity", "International", "Fund"].includes(a.kind) &&
         (!known(i.units) || !known(i.cost))
@@ -3639,13 +3670,11 @@ const Finance = (() => {
   }
   function liquidityHint(w, free = false) {
     if (!w.items.some((i) => i.liquid))
-      return "No confirmed liquid assets. Review access, lien and funding eligibility. Restricted funds stay excluded.";
+      return "No cash confirmed for manual allocations. Automatic estimates still use saved balances.";
     const missing = w.items.filter((i) => i.liquid && !known(i.amount)).length;
     return (
       (missing ? missing + " missing balances or rates. " : "") +
-      (free
-        ? "Eligible cash less approved earmarks."
-        : "Liquid access, no lien and confirmed eligibility.")
+      (free ? "Eligible cash less approved earmarks." : "Money you confirmed is available now.")
     );
   }
   function position(withTasks = true) {
@@ -3676,6 +3705,43 @@ const Finance = (() => {
       (tab === "Assets" ? "" : tools(button("go", "View current holdings", "Assets")))
     );
   }
+  function flowTarget(key) {
+    const { b, base } = stats();
+    if (key === "Income" || key === "Expense") {
+      const incomplete = b.entries.find((x) => x.flow === key && !known(x.monthly));
+      if (incomplete && known(incomplete.amount)) return ["Add exchange rate", "FX", "rate"];
+      return [
+        incomplete
+          ? "Update amount"
+          : key === "Income"
+            ? "Add monthly income"
+            : "Add monthly expense",
+        "Budget",
+        "amount",
+        incomplete?.id,
+        key,
+      ];
+    }
+    const start = key === "month" ? asof.slice(0, 7) + "-01" : horizon();
+    const missing = of("Entry").find(
+      (r) => r.date >= start && r.date <= asof && M.cashLegs(r, base).some((l) => !known(l.value)),
+    );
+    return missing
+      ? ["Add transaction exchange rate", "Entry", "fx", missing.id]
+      : ["Record a transaction", "Entry", "amount"];
+  }
+  function flowTile(title, value, key, hint = "") {
+    if (masked || known(value)) return tile(title, amount(value), hint);
+    return (
+      '<button type="button" class="ftile review-trigger" data-fin="flowInput" data-key="' +
+      key +
+      '"><small>' +
+      e(title) +
+      "</small><strong>Unknown</strong><span>" +
+      e(flowTarget(key)[0]) +
+      " →</span></button>"
+    );
+  }
   function flows() {
     const { b, s } = stats();
     const actual = M.savings(rows(), doc.settings.base, asof.slice(0, 7) + "-01", asof);
@@ -3685,15 +3751,16 @@ const Finance = (() => {
         : null;
     return (
       tiles(
-        tile(
+        flowTile(
           "Monthly budget left",
-          amount(remaining),
+          remaining,
+          known(b.expense) ? "month" : "Expense",
           "Planned expenses less posted spending, net of refunds and fees",
         ),
-        tile("Planned monthly income", amount(b.income)),
-        tile("Planned monthly outflow", amount(b.expense), "Annual funds divided by 12"),
-        tile("Planned surplus", amount(b.surplus)),
-        tile("Posted savings", amount(s.saved), s.missing + " missing locked rates"),
+        flowTile("Planned monthly income", b.income, "Income"),
+        flowTile("Planned monthly outflow", b.expense, "Expense", "Annual funds divided by 12"),
+        flowTile("Planned surplus", b.surplus, known(b.income) ? "Expense" : "Income"),
+        flowTile("Posted savings", s.saved, "posted", "Posted income less spending"),
       ) +
       panel(
         "Income and spending",
@@ -4664,6 +4731,29 @@ const Finance = (() => {
     if (a === "seed") return loadSeed();
     if (a === "links") return links();
     if (a === "import") return imports(v);
+    if (a === "flowInput") {
+      check(!masked, "Reveal first.");
+      const [, kind, name, id, flow] = flowTarget(v);
+      if (id) edit(kind, find(id));
+      else if (kind === "Budget")
+        edit(kind, null, {
+          label: flow === "Income" ? "Monthly income" : "Monthly expenses",
+          flow,
+          frequency: "Monthly",
+          date: asof,
+        });
+      else {
+        edit(kind, null, {}, true);
+        q("[name=date]", dialog).value = asof;
+      }
+      const field = q('[name="' + name + '"]', dialog);
+      if (field) {
+        const details = field.closest("details");
+        if (details) details.open = true;
+        field.focus();
+      }
+      return;
+    }
     if (a === "quick") return edit(v, null, {}, true);
     if (a === "setGoal" && Object.hasOwn(priorities, v))
       return edit("Goal", null, { label: v, goalType: v, status: "Approved", date: asof });

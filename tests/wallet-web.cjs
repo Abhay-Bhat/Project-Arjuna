@@ -167,6 +167,21 @@ async function fixture() {
     await p.waitForSelector("aside");
     await p.locator(".fund-strip").getByText("Test wallet", { exact: true }).first().waitFor();
     assert.equal(await p.evaluate(() => row.revision), 1);
+    await p.goto(root + "index.html");
+    const card = p.locator("article.financials");
+    assert.equal(await card.locator("dd").first().innerText(), "••••");
+    await p.click("#home-reveal");
+    await p.waitForSelector("#home-reveal:enabled");
+    assert.equal(await card.locator("dd").first().innerText(), "••••");
+    await p.evaluate(() => (window.wrong = false));
+    await p.click("#home-reveal");
+    await card.getByText("AED 121.00", { exact: true }).waitFor();
+    await p.click("#home-reveal");
+    assert.equal(await card.locator("dd").first().innerText(), "••••");
+    await p.goto(root + "financials.html");
+    await p.evaluate(() => (window.wrong = false));
+    await click("cloud");
+    await p.waitForSelector("aside");
     assert.deepEqual(await p.locator(".finance-tabs button").allTextContents(), [
       "Accounts",
       "Investments",
@@ -287,8 +302,11 @@ async function fixture() {
     await p.locator(".fund-strip").getByText("AED 100.00").waitFor();
     await p.click(".fund-strip [data-key=bank]");
     await p.locator("dialog summary").filter({ hasText: "More options" }).click();
-    for (const [k, v] of Object.entries({ access: "Liquid", lien: "No", eligible: "Confirmed" }))
-      await p.selectOption("dialog [name=" + k + "]", v);
+    assert.equal(
+      await p.locator("dialog [name=access],dialog [name=lien],dialog [name=eligible]").count(),
+      0,
+    );
+    await p.check("dialog [name=spendable]");
     await approve();
     await go("Snapshot");
     assert(
@@ -304,6 +322,17 @@ async function fixture() {
         "100.00",
       ),
     );
+    assert.equal(await p.locator("[data-fin=flowInput]").count(), 5);
+    for (const index of [0, 1, 2, 3, 4]) {
+      await p.locator("[data-fin=flowInput]").nth(index).click();
+      assert(await p.locator("dialog [name=amount]").isVisible());
+      if (index < 4)
+        assert.equal(
+          await p.inputValue("dialog [name=flow]"),
+          [0, 2].includes(index) ? "Expense" : "Income",
+        );
+      await p.keyboard.press("Escape");
+    }
     for (const k of ["Assets", "Plan", "Wallet", "Summary"]) {
       await go(k);
       assert.equal(await p.getByText("Check inputs").count(), 0);
