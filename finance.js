@@ -1228,7 +1228,19 @@ const Finance = (() => {
       suggest("method", "Payment method", ["Cash", "Card", "Bank transfer", "UPI"]) +
       input("notes", "Notes") +
       '</div><div id="walletTo" class="ffields" hidden>' +
-      pick("to", "Receiving account", [["", "Select…"], ...choices]) +
+      pick("to", "Receiving account or deposit", [
+        ["", "Select…"],
+        ...choices,
+        ...rows()
+          .filter(
+            (r) =>
+              ["EPF", "PPF", "FD", ...S.refs.investment].includes(r.kind) &&
+              r.status !== "Closed" &&
+              r.aggregate !== "Yes",
+          )
+          .map((r) => [r.id, r.kind + " · " + r.label + " · " + r.currency]),
+      ]) +
+      note("Selecting shares or funds switches to Investment purchase. Enter the units bought.") +
       input("received", "Amount received in destination currency") +
       "</div>" +
       '<div id="walletDebt" class="ffields" hidden>' +
@@ -1345,7 +1357,11 @@ const Finance = (() => {
           const hint = !known(native)
             ? "Add statement balance"
             : a.kind === "Card" && known(a.limit)
-              ? "Debt · available " + amount(D(a.limit) - native, a.currency)
+              ? (native === 0n
+                  ? "No debt · available "
+                  : native < 0n
+                    ? "Credit balance · available "
+                    : "Debt · available ") + amount(D(a.limit) - native, a.currency)
               : a.kind === "Account"
                 ? a.status === "Closed"
                   ? "Closed · retained"
@@ -1379,7 +1395,18 @@ const Finance = (() => {
     const days = Math.max(0, Math.round((Date.parse(asof) - Date.parse(start)) / dayMs));
     const count = Math.min(30, days);
     const ledger = rows().filter((r) =>
-      ["Account", "Card", "Loan", "Other asset", "Entry", "FX", "Snapshot"].includes(r.kind),
+      [
+        "Account",
+        "Card",
+        "Loan",
+        "Other asset",
+        "FD",
+        "PPF",
+        "EPF",
+        "Entry",
+        "FX",
+        "Snapshot",
+      ].includes(r.kind),
     );
     const pts = Array.from({ length: count + 1 }, (_, n) => {
       const date = shift(start, count ? Math.round((n * days) / count) : 0);
@@ -2431,7 +2458,29 @@ const Finance = (() => {
           if (M.internal.includes(v.flow)) {
             const dest = find(v.to);
             check(dest && dest.aggregate !== "Yes", "Choose a receiving account or card.");
+            if (["FD", "PPF", "EPF"].includes(dest.kind)) {
+              check(
+                dest.status !== "Closed" && (!dest.start || dest.start <= v.date),
+                "Choose an active deposit.",
+              );
+              check(
+                known(
+                  M.latest(
+                    of("Snapshot").filter((s) => s.account === dest.id),
+                    v.date,
+                  )?.amount,
+                ),
+                "Enter a dated opening balance for this investment first. Use zero only for a new, empty deposit.",
+              );
+            }
             if (dest.currency === source.currency) v.received = "";
+          }
+          if (v.flow.startsWith("Investment ") && (!old || old.investment || old.flow !== v.flow)) {
+            const target = find(v.investment);
+            check(
+              target && target.aggregate !== "Yes" && target.status !== "Closed",
+              "Select an active investment to update both balances.",
+            );
           }
           if (!v.flow?.startsWith("Investment ")) {
             v.investment = "";
@@ -2674,8 +2723,27 @@ const Finance = (() => {
       const f = q(".fform", dialog);
       f.elements.flow.onchange = () => {
         q("#walletTo").hidden = !M.internal.includes(f.elements.flow.value);
+        for (const opt of f.elements.to.options) {
+          const kind = find(opt.value)?.kind;
+          opt.disabled =
+            !!kind &&
+            (f.elements.flow.value === "Card repayment"
+              ? kind !== "Card"
+              : f.elements.flow.value !== "Transfer" && !["Account", "Card"].includes(kind));
+          if (opt.selected && opt.disabled) f.elements.to.value = "";
+        }
         q("#walletDebt").hidden = !["Lending", "Borrowing"].includes(f.elements.flow.value);
         q("#walletHolding").hidden = !f.elements.flow.value.startsWith("Investment ");
+      };
+      f.elements.to.onchange = () => {
+        const target = find(f.elements.to.value);
+        if (f.elements.flow.value !== "Transfer" || !S.refs.investment.includes(target?.kind))
+          return;
+        f.elements.flow.value = "Investment purchase";
+        f.elements.investment.value = target.id;
+        f.elements.to.value = "";
+        f.elements.flow.onchange();
+        f.elements.quantity.focus();
       };
       f.elements.repeat.onchange = () => (q("#walletRepeat").hidden = !f.elements.repeat.checked);
     }
