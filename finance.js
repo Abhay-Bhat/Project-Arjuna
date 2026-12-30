@@ -740,7 +740,12 @@ const Finance = (() => {
     );
   }
   function field(k, name, v) {
-    const label = name === "contribution" ? "Contribution (deposits only)" : S.title(k, name),
+    const label =
+        name === "costBasis" && ["PPF", "EPF"].includes(k)
+          ? "Total paid in before tracked transfers"
+          : name === "contribution"
+            ? "Contribution (deposits only)"
+            : S.title(k, name),
       x = v[name] ?? "";
     if (k === "Entry" && ["category", "subcategory", "method"].includes(name))
       return suggest(
@@ -1101,9 +1106,27 @@ const Finance = (() => {
     "Dining",
     "Fees",
   ];
+  function investmentOptions() {
+    const map = new Map();
+    for (const r of rows().filter(
+      (r) =>
+        [...S.refs.investment, "EPF", "PPF", "FD"].includes(r.kind) &&
+        r.status !== "Closed" &&
+        r.aggregate !== "Yes",
+    )) {
+      const name =
+        "Invest · " + r.label + " · " + r.currency + (r.maturity ? " · " + r.maturity : "");
+      let key = name,
+        n = 1;
+      while (map.has(key)) key = name + " (" + ++n + ")";
+      map.set(key, r);
+    }
+    return map;
+  }
   function suggest(name, label, options, value = "") {
     const list = [
       ...new Set([
+        ...(name === "category" ? investmentOptions().keys() : []),
         ...options,
         ...of("Entry")
           .map((r) => r[name])
@@ -1162,7 +1185,7 @@ const Finance = (() => {
         const a = find(point.id);
         if (!a || point.date < a.date || a.version !== assets.find((x) => x.id === a.id)?.version)
           continue;
-        const units = a.kind === "Gold" ? D(a.weight) : M.holdingAt(rows(), a, point.date).units;
+        const units = M.holdingAt(rows(), a, point.date).units;
         const fine =
           a.kind !== "Gold" ? M.unit : (D(a.purity) ?? (a.karat ? M.div(D(a.karat), 24n) : null));
         if (!units || !fine || fine > M.unit) continue;
@@ -1196,7 +1219,7 @@ const Finance = (() => {
       .map((r) => [r.id, r.label + " · " + r.currency]);
     return (
       note(
-        "Use a positive amount. Card purchases increase debt. Repayments are transfers. Enter both amounts for cross-currency transfers.",
+        "Choose an investment in Category to link the payment. Enter both amounts for cross-currency transfers.",
       ) +
       '<div class="ffields">' +
       pick(
@@ -1222,12 +1245,13 @@ const Finance = (() => {
       input("label", "Description", "", "text", "required") +
       input("amount", "Amount", "", "text", 'required inputmode="decimal"') +
       input("date", "Date", day(), "date", "required") +
-      suggest("category", "Category", categories) +
+      suggest("category", "Category or investment", categories) +
       suggest("subcategory", "Subcategory", subcategories) +
+      '</div><details><summary>Payment details</summary><div class="ffields">' +
       input("merchant", "Merchant") +
       suggest("method", "Payment method", ["Cash", "Card", "Bank transfer", "UPI"]) +
       input("notes", "Notes") +
-      '</div><div id="walletTo" class="ffields" hidden>' +
+      '</div></details><div id="walletTo" class="ffields" hidden>' +
       pick("to", "Receiving account or deposit", [
         ["", "Select…"],
         ...choices,
@@ -1248,7 +1272,7 @@ const Finance = (() => {
       "</div>" +
       '<div id="walletHolding" class="ffields" hidden>' +
       field("Entry", "investment", {}) +
-      input("quantity", "Units bought or sold") +
+      input("quantity", "Units bought or sold (grams for gold)") +
       input("disposedCost", "Cost of units sold, if known") +
       "</div>" +
       "<details><summary>Fees, status, references and receipt</summary>" +
@@ -1914,6 +1938,128 @@ const Finance = (() => {
         : "")
     );
   }
+  function investmentGroups(items) {
+    const groups = new Map();
+    for (const i of items) {
+      if (!groups.has(i.a.kind)) groups.set(i.a.kind, []);
+      groups.get(i.a.kind).push(i);
+    }
+    return [...groups]
+      .map(([kind, list]) => {
+        const units = kind !== "Gold" && S.refs.investment.includes(kind),
+          gold = kind === "Gold",
+          fd = kind === "FD";
+        const priced = list.map((i) => i.amount).filter(known);
+        const total = priced.length ? amount(M.sum(priced)) : "No converted value";
+        const summary =
+          emblem(kind) +
+          " · " +
+          list.length +
+          " · " +
+          total +
+          (priced.length < list.length ? " (partial)" : "");
+        const columns = [
+          "Holding",
+          ...(units ? ["Units"] : gold ? ["Weight"] : fd ? ["Maturity"] : []),
+          "Invested",
+          "Current value",
+          "Gain / loss",
+          "Return",
+          "Actions",
+        ];
+        const body = table(
+          columns,
+          list.map((i) => {
+            const { a, cost, native } = i;
+            const gain = known(cost) && known(native) ? native - cost : null;
+            const rate = known(gain) && cost > 0n ? M.div(gain * 100n * M.unit, cost) : null;
+            const missing = !known(cost) ? "Enter invested cost" : "Update value";
+            return [
+              "<strong>" +
+                e(show(a.label)) +
+                "</strong>" +
+                note(
+                  [
+                    a.identifier,
+                    i.snap?.date,
+                    i.stale ? "Stale" : "",
+                    a.settlement,
+                    a.lien === "Yes" ? "Pledged" : "",
+                  ]
+                    .filter(Boolean)
+                    .map(show)
+                    .join(" · "),
+                ),
+              ...(units
+                ? [e(show(known(i.units) ? T(i.units).replace(/\.?0+$/, "") : null))]
+                : gold
+                  ? [e(show(known(i.units) ? T(i.units).replace(/\.?0+$/, "") : null)) + " g"]
+                  : fd
+                    ? [e(show(a.maturity)) + note(amount(D(a.maturityValue), a.currency))]
+                    : []),
+              known(cost)
+                ? e(amount(cost, a.currency))
+                : button(
+                    "addCost",
+                    ["Property", "Other asset"].includes(kind) ? "Review" : "Add cost",
+                    a.id,
+                  ),
+              button("value", amount(native, a.currency), a.id) +
+                (a.currency !== doc.settings.base ? note(amount(i.amount)) : ""),
+              known(gain)
+                ? '<span class="money-delta ' +
+                  (!masked && gain < 0n ? "down" : "") +
+                  '">' +
+                  e(amount(gain, a.currency)) +
+                  "</span>"
+                : e(missing),
+              known(rate) ? e(show(T(rate, 2) + "%")) : cost === 0n ? "No cost base" : "Pending",
+              tools(button("edit", "Edit", a.id), button("history", "History", a.id)),
+            ];
+          }),
+        );
+        return (
+          '<details open class="holding-group"><summary>' +
+          summary +
+          "</summary>" +
+          body +
+          "</details>"
+        );
+      })
+      .join("");
+  }
+  function lossDrivers(items) {
+    if (masked) return "";
+    const losses = items
+      .filter((i) => known(i.native) && known(i.cost) && i.native < i.cost)
+      .sort((a, b) => Number(a.native - a.cost - (b.native - b.cost)));
+    if (!losses.length) return "";
+    return (
+      '<div class="loss-drivers"><h3>Holdings below cost</h3>' +
+      losses
+        .map(
+          ({ a, native, cost, snap, stale }) =>
+            "<div>" +
+            button("edit", a.label, a.id) +
+            "<strong>" +
+            e(amount(native - cost, a.currency)) +
+            "</strong>" +
+            note(
+              (identity(a.kind)[2] || a.kind) +
+                " · " +
+                amount(cost, a.currency) +
+                " invested · " +
+                amount(native, a.currency) +
+                " value · " +
+                (snap?.date || "Undated") +
+                (stale ? " · stale" : ""),
+            ) +
+            "</div>",
+        )
+        .join("") +
+      "</div>"
+    );
+  }
   function portfolio() {
     const { w } = stats(),
       base = doc.settings.base;
@@ -1932,65 +2078,14 @@ const Finance = (() => {
           button("allExcel", "Export Excel"),
         ) +
           note(
-            "Grouped by currency. Balances include posted activity after each snapshot. Deposits awaiting renewal use principal only. Select a value to update it.",
+            "Select a type to collapse it. Return is gain divided by invested cost, before tax and excluding distributions. Use Refresh prices or select a value to update it.",
           ) +
           note(quoteMessage) +
           actionItems({ ...w, items: shown }) +
           investmentTotals(shown) +
+          lossDrivers(shown) +
           (!masked ? allocation(shown) : "") +
-          (shown.length
-            ? table(
-                ["Holding", "Units", "Cost", "Current", "Gain / loss", "INR", "AED", "Actions"],
-                shown.map((i) => {
-                  const a = i.a,
-                    security = ["Equity", "Fund", "International"].includes(a.kind),
-                    hasCost = security || a.kind === "Gold",
-                    qty = i.units,
-                    cost = i.cost,
-                    gain = known(cost) && known(i.native) ? i.native - cost : null;
-                  return [
-                    (masked ? "" : emblem(a.kind)) +
-                      "<strong>" +
-                      e(show(a.label)) +
-                      "</strong>" +
-                      note(
-                        a.kind +
-                          " · " +
-                          (i.snap?.date || "No balance") +
-                          (i.stale ? " · stale" : "") +
-                          (a.status === "Closed" ? " · closed" : "") +
-                          (a.lien === "Yes" ? " · pledged" : "") +
-                          (a.settlement ? " · " + a.settlement : ""),
-                      ),
-                    security
-                      ? e(show(known(qty) ? T(qty).replace(/\.?0+$/, "") : null))
-                      : a.kind === "Gold"
-                        ? e(show(a.weight)) + " g"
-                        : "—",
-                    hasCost ? e(amount(cost, a.currency)) : "—",
-                    button("value", amount(i.native, a.currency), a.id) +
-                      note(i.liquid ? "Free · " + amount(i.free) : eligibility(i)),
-                    !hasCost
-                      ? "—"
-                      : (masked || !known(gain) || gain === 0n
-                          ? ""
-                          : '<span class="money-delta ' +
-                            (gain > 0n ? "up" : "down") +
-                            '">' +
-                            (gain > 0n ? "▲ Gain" : "▼ Loss") +
-                            "</span>") +
-                        e(amount(gain, a.currency)) +
-                        (known(gain) && cost > 0n
-                          ? " · " + e(show(T(M.div(gain * 100n * M.unit, cost), 2))) + "%"
-                          : ""),
-                    ...["INR", "AED"].map((c) =>
-                      e(amount(M.convert(i.native, a.currency, c, w.rate), c)),
-                    ),
-                    tools(button("edit", "Edit", a.id), button("history", "History", a.id)),
-                  ];
-                }),
-              )
-            : note("No matching positions.")),
+          (shown.length ? investmentGroups(shown) : note("No matching positions.")),
       ) +
       panel(
         "Add investment",
@@ -2058,6 +2153,10 @@ const Finance = (() => {
   function investmentTotals(items) {
     const values = items.map((i) => i.amount).filter(known);
     const priced = items.filter((i) => known(i.native) && known(i.cost));
+    const costs = priced
+      .map((i) => M.convert(i.cost, i.a.currency, doc.settings.base, stats().w.rate))
+      .filter(known);
+    const invested = costs.length ? M.sum(costs) : null;
     const gains = priced
       .map((i) => M.convert(i.native - i.cost, i.a.currency, doc.settings.base, stats().w.rate))
       .filter(known);
@@ -2068,14 +2167,24 @@ const Finance = (() => {
         values.length + " of " + items.length + " valued",
       ),
       tile(
+        "Invested cost",
+        amount(invested),
+        costs.length + " of " + items.length + " with cost and value",
+      ),
+      tile(
         "Unrealized gain / loss",
         amount(gains.length ? M.sum(gains) : null),
-        gains.length + " with known costs and values",
+        invested > 0n && !masked
+          ? T(M.div(M.sum(gains) * 100n * M.unit, invested), 2) +
+              "% return · " +
+              gains.length +
+              " holdings"
+          : "Requires cost and value",
       ),
       tile(
         "Needs review",
-        String(items.filter((i) => i.stale || !known(i.amount)).length),
-        "Missing or stale valuations",
+        String(items.filter((i) => i.stale || !known(i.amount) || !known(i.cost)).length),
+        "Missing cost, missing value or stale price",
       ),
     );
   }
@@ -2171,6 +2280,97 @@ const Finance = (() => {
       );
     return panel("Suggested next steps", '<div class="plan-ideas">' + ideas.join("") + "</div>");
   }
+  const priorities = {
+    Property: ["Property", "Villa", "Land"],
+    Marriage: ["Marriage"],
+    Retirement: ["Retirement", "FI"],
+    Education: ["Education"],
+  };
+  function readiness() {
+    if (masked) return "";
+    const { w } = stats(),
+      data = rows(),
+      base = doc.settings.base;
+    return panel(
+      "Goal readiness · today’s money",
+      note(
+        "Use what each goal would cost today. Progress counts approved allocations backed by current, eligible balances on " +
+          asof +
+          ". Unallocated savings are not counted twice.",
+      ) +
+        '<div class="goal-grid">' +
+        Object.entries(priorities)
+          .map(([title, types]) => {
+            const goals = of("Goal").filter((g) => types.includes(g.goalType) && g.date <= asof);
+            const group = goals.filter((g) => g.status === "Approved");
+            const currency =
+              group.length && group.every((g) => g.currency === group[0].currency)
+                ? group[0].currency
+                : base;
+            const sumIfKnown = (xs) => (xs.length && xs.every(known) ? M.sum(xs) : null);
+            const target = sumIfKnown(
+              group.map((g) =>
+                D(g.target) > 0n ? M.convert(D(g.target), g.currency, currency, w.rate) : null,
+              ),
+            );
+            const saved = sumIfKnown(
+              group.map((g) => {
+                const allocated = of("Allocation").some(
+                  (a) => a.goal === g.id && a.status === "Approved" && a.date <= asof,
+                );
+                return allocated
+                  ? M.convert(P.goal(data, g, asof, w.rate).funded, g.currency, currency, w.rate)
+                  : 0n;
+              }),
+            );
+            const pct = target > 0n && known(saved) ? M.div(saved * 100n * M.unit, target) : null;
+            return (
+              "<article><h3>" +
+              e(title) +
+              "</h3><strong>" +
+              (known(pct)
+                ? e(T(pct, 1)) + "%"
+                : group.length
+                  ? "Review inputs"
+                  : goals.length
+                    ? "Approve target"
+                    : "Set target") +
+              "</strong>" +
+              (known(pct)
+                ? '<progress max="100" value="' +
+                  T(pct > 100n * M.unit ? 100n * M.unit : pct, 2) +
+                  '" aria-label="' +
+                  e(title) +
+                  '"></progress>' +
+                  note(amount(saved, currency) + " of " + amount(target, currency)) +
+                  note(
+                    saved >= target
+                      ? "Target covered"
+                      : amount(target - saved, currency) + " remaining",
+                  )
+                : note(
+                    group.length
+                      ? "Check target, exchange rate and allocated balances."
+                      : "Enter a current cost and approve the goal.",
+                  )) +
+              tools(
+                ...goals.map((g) => button("edit", g.label, g.id)),
+                !goals.length ? button("setGoal", "Set target", title) : "",
+                ...group.map((g) =>
+                  button(
+                    "fundGoal",
+                    group.length === 1 ? "Allocate funds" : "Fund " + g.label,
+                    g.id,
+                  ),
+                ),
+              ) +
+              "</article>"
+            );
+          })
+          .join("") +
+        "</div>",
+    );
+  }
   function planning() {
     const { w, b } = stats();
     const essential = b.entries.filter((r) => r.flow === "Expense" && r.essential === "Yes");
@@ -2182,6 +2382,7 @@ const Finance = (() => {
       .filter((i) => i.free > 0n && !i.stale)
       .sort((a, b) => Number(b.free - a.free))[0];
     return (
+      readiness() +
       nextSteps(w, b, target) +
       actionItems(w) +
       panel(
@@ -2393,6 +2594,52 @@ const Finance = (() => {
     balance.balanceAt = balance.changed;
     return balance;
   }
+  function recordFields(k, data) {
+    const primary = {
+      Account: ["accountType", "institution", "status"],
+      Card: ["limit", "status"],
+      Loan: ["principal", "rate", "due", "status"],
+      Snapshot: ["account", "amount", "unitPrice", "available"],
+      Entry: [
+        "flow",
+        "account",
+        "amount",
+        "category",
+        "subcategory",
+        "to",
+        "received",
+        "investment",
+        "quantity",
+        "status",
+      ],
+      Equity: ["identifier", "quantity", "costBasis"],
+      Fund: ["identifier", "quantity", "costBasis"],
+      International: ["identifier", "quantity", "costBasis"],
+      Gold: ["weight", "karat", "costBasis"],
+      FD: ["principal", "maturity", "maturityValue", "settlement"],
+      Goal: ["goalType", "target", "due", "status"],
+      Allocation: ["goal", "account", "amount", "status"],
+      EPF: ["contribution"],
+      PPF: ["contribution"],
+    }[k];
+    const keys = S.keys(k),
+      fields = (list) => list.map((n) => field(k, n, data)).join("");
+    if (!primary) return fields(keys);
+    const core = ["label", "currency", "date", ...primary];
+    const extra = keys.filter((n) => !core.includes(n));
+    return (
+      fields(core) +
+      "</div><details><summary>More options</summary>" +
+      (["EPF", "PPF"].includes(k)
+        ? note(
+            "For a return, enter the opening total paid in, excluding interest. Later transfers are added automatically.",
+          )
+        : "") +
+      '<div class="ffields">' +
+      fields(extra) +
+      "</div></details><div>"
+    );
+  }
   function edit(k, old, defaults = {}, quick = false) {
     const data = old || defaults;
     check(!masked, "Reveal values to edit records.");
@@ -2414,9 +2661,7 @@ const Finance = (() => {
                 )
               : "") +
             '<div class="ffields">' +
-            S.keys(k)
-              .map((name) => field(k, name, data))
-              .join("") +
+            recordFields(k, data) +
             (["Document", "Entry"].includes(k)
               ? file("file", "Private PDF or image · 1 MB", ".pdf,.png,.jpg,.jpeg", false)
               : "") +
@@ -2441,6 +2686,14 @@ const Finance = (() => {
         session(token);
         if (k === "Entry") {
           check(v.flow, "Choose a transaction type.");
+          if (v.category?.startsWith("Invest · ")) {
+            const link = investmentOptions().get(v.category);
+            check(
+              link && link.id === (v.flow === "Transfer" ? v.to : v.investment),
+              "Select the investment again to confirm its link.",
+            );
+            v.category = "Investment";
+          }
           if (!["Borrowing", "Lending"].includes(v.flow)) v.counterpart = "";
           const source = find(v.account);
           check(
@@ -2697,6 +2950,17 @@ const Finance = (() => {
       },
       quick ? (k === "Entry" ? "Review transaction" : "Save") : "Review and save",
     );
+    const editor = q(".fform", dialog);
+    editor.classList.add("sheet-editor");
+    if (old && cashKinds.includes(k)) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove-account";
+      remove.textContent =
+        k === "Card" ? "Delete card" : k === "Loan" ? "Delete loan" : "Delete account";
+      remove.onclick = () => archive([old, ...of("Snapshot").filter((s) => s.account === old.id)]);
+      q(".fform", dialog).append(remove);
+    }
     if (!quick && ["EPF", "PPF"].includes(k)) {
       const f = q(".fform", dialog);
       const describeContribution = () => {
@@ -2711,6 +2975,34 @@ const Finance = (() => {
         f.elements.balanceValue.disabled = f.elements.useContribution.checked;
       };
     }
+    if (!quick && k === "Allocation") {
+      const f = q(".fform", dialog);
+      const guidance = document.createElement("p");
+      guidance.className = "fnote";
+      guidance.setAttribute("role", "status");
+      f.prepend(guidance);
+      f.elements.account.onchange = () => {
+        const account = find(f.elements.account.value);
+        if (account) f.elements.currency.value = account.currency;
+        const item =
+          account &&
+          M.worth(
+            rows(),
+            account.currency,
+            f.elements.date.value || asof,
+            doc.settings.stale,
+          ).items.find((i) => i.a.id === account.id);
+        guidance.textContent = !account
+          ? "Choose a funding source to check the available balance."
+          : !item || item.stale || !known(item.native)
+            ? "Update the dated balance in Accounts or Investments before allocating funds."
+            : !item.liquid
+              ? "Check access, eligibility and lien in More options for this holding."
+              : "Available after allocations: " + amount(item.free, account.currency);
+      };
+      f.elements.date.onchange = f.elements.account.onchange;
+      f.elements.account.onchange();
+    }
     if (!quick && k === "Entry") {
       const f = q(".fform", dialog);
       f.elements.account.onchange = () => {
@@ -2718,6 +3010,40 @@ const Finance = (() => {
         if (account) f.elements.currency.value = account.currency;
       };
       f.elements.currency.disabled = true;
+    }
+    if (k === "Entry") {
+      const f = q(".fform", dialog),
+        options = investmentOptions(),
+        el = f.elements;
+      const reflect = () => {
+        const id =
+          el.flow.value === "Transfer"
+            ? el.to.value
+            : el.flow.value === "Investment purchase"
+              ? el.investment.value
+              : null;
+        const match = [...options].find(([, r]) => r.id === id);
+        if (match) el.category.value = match[0];
+        else if (options.has(el.category.value) || el.category.value === "Investment")
+          el.category.value = "";
+      };
+      let autoLabel = old && old.label === find(old.investment || old.to)?.label ? old.label : "";
+      el.category.oninput = () => {
+        const target = options.get(el.category.value);
+        if (!target) return;
+        const unit = S.refs.investment.includes(target.kind);
+        el.flow.value = unit ? "Investment purchase" : "Transfer";
+        el.to.value = unit ? "" : target.id;
+        el.investment.value = unit ? target.id : "";
+        el.flow.onchange?.();
+        if (!el.label.value || el.label.value === autoLabel) {
+          autoLabel = target.label;
+          el.label.value = autoLabel;
+        }
+      };
+      for (const control of [el.to, el.investment, el.flow])
+        control.addEventListener("change", reflect);
+      if (old && (!old.category || old.category === "Investment")) reflect();
     }
     if (quick && k === "Entry") {
       const f = q(".fform", dialog);
@@ -2743,6 +3069,8 @@ const Finance = (() => {
         f.elements.investment.value = target.id;
         f.elements.to.value = "";
         f.elements.flow.onchange();
+        f.elements.category.value =
+          [...investmentOptions()].find(([, r]) => r.id === target.id)?.[0] || "Investment";
         f.elements.quantity.focus();
       };
       f.elements.repeat.onchange = () => (q("#walletRepeat").hidden = !f.elements.repeat.checked);
@@ -3021,9 +3349,10 @@ const Finance = (() => {
         change(
           batch ? "Roll back import" : "Soft delete",
           (d) => {
+            const deletedAt = stamp();
             for (const r of d.rows)
               if (list.some((x) => x.id === r.id)) {
-                r.deleted = stamp();
+                r.deleted = deletedAt;
                 r.version++;
               }
             if (batch) d.batches.find((b) => b.id === batch).reversed = stamp();
@@ -4236,6 +4565,15 @@ const Finance = (() => {
     if (a === "links") return links();
     if (a === "import") return imports(v);
     if (a === "quick") return edit(v, null, {}, true);
+    if (a === "setGoal" && Object.hasOwn(priorities, v))
+      return edit("Goal", null, { label: v, goalType: v, status: "Approved", date: asof });
+    if (a === "fundGoal")
+      return edit("Allocation", null, {
+        goal: v,
+        label: find(v).label,
+        status: "Approved",
+        date: asof,
+      });
     if (a === "add") return edit(v);
     if (a === "criterion") {
       const [gate, criteria] = v.split("|");
@@ -4299,6 +4637,17 @@ const Finance = (() => {
             parent ? "Restore " + sectionName(parent.kind) + " · " + parent.label + " first." : "",
           );
         }
+        if (cashKinds.includes(r.kind))
+          for (const child of d.rows) {
+            if (
+              child.kind === "Snapshot" &&
+              child.account === r.id &&
+              child.deleted === r.deleted
+            ) {
+              delete child.deleted;
+              child.version++;
+            }
+          }
         delete r.deleted;
         r.version++;
       });
@@ -4354,6 +4703,16 @@ const Finance = (() => {
     }
     const r = find(v);
     if (!r) return;
+    if (a === "addCost") {
+      edit(r.kind, r);
+      const input = dialog.querySelector('[name="costBasis"],[name="principal"]');
+      if (input) {
+        const extra = input.closest("details");
+        if (extra) extra.open = true;
+        input.focus();
+      }
+      return;
+    }
     if (a === "edit") return edit(r.kind, r);
     if (a === "confirm")
       return edit("Entry", null, {
