@@ -214,7 +214,9 @@ async function fixture() {
     assert.equal(await p.locator(".loss-drivers").count(), 0);
     await p.locator(".finance-tasks summary").first().click();
     assert((await p.locator(".finance-tasks").first().innerText()).includes("closing balance"));
-    await p.locator("[data-fin=addCost][data-key=pension]").click();
+    await p.click(".review-trigger");
+    await p.locator("#review-list").getByText("Test retirement", { exact: true }).waitFor();
+    await p.locator("#review-list [data-fin=addCost][data-key=pension]").click();
     assert(await p.isVisible("dialog [name=costBasis]"));
     await p.fill("dialog [name=costBasis]", "40");
     await p.fill("[name=contribution]", "50");
@@ -364,6 +366,8 @@ async function fixture() {
     await p.click("[data-fin=setGoal][data-key=Property]");
     await p.fill("dialog [name=target]", "200");
     await approve();
+    await p.locator(".goal-grid").getByText("Automatic estimate", { exact: true }).waitFor();
+    assert((await p.locator(".goal-grid").innerText()).includes("58.8%"));
     await p.click("[data-fin=fundGoal]");
     await p.selectOption("dialog [name=account]", "bank");
     await p.fill("dialog [name=amount]", "20");
