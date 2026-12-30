@@ -185,6 +185,24 @@ async function fixture() {
     const stocks = p.locator(".holding-group").filter({ hasText: "Synthetic holding" });
     assert((await stocks.innerText()).includes("16.67%"));
     assert.equal(await p.locator(".holding-group").count(), 2);
+    const originalTheme = await p.evaluate(() => document.documentElement.dataset.theme);
+    for (const [theme, color] of [
+      ["light", "rgb(8, 118, 59)"],
+      ["dark", "rgb(87, 223, 149)"],
+    ]) {
+      await p.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+      for (const element of [
+        stocks.locator(".money-delta.up").first(),
+        stocks.locator(".money-delta.up").last(),
+        p.locator(".ftile.up strong"),
+      ]) {
+        assert.equal(await element.evaluate((el) => getComputedStyle(el).color), color);
+      }
+    }
+    await p.evaluate((t) => {
+      if (t) document.documentElement.dataset.theme = t;
+      else delete document.documentElement.dataset.theme;
+    }, originalTheme);
     await click("mask");
     assert.equal(await p.locator("main").getByText("Test wallet").count(), 0);
     await click("mask");
@@ -202,6 +220,8 @@ async function fixture() {
     await openItem("share");
     await p.fill("dialog [name=costBasis]", "24");
     await approve();
+    assert.equal(await stocks.locator(".money-delta.down").count(), 2);
+    assert.equal(await p.locator(".ftile.down").count(), 1);
     const losses = await p.locator(".loss-drivers").innerText();
     assert(
       losses.includes("Synthetic holding") &&

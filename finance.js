@@ -59,8 +59,12 @@ const Finance = (() => {
     "</button>";
   const note = (t) => '<p class="fnote">' + e(t) + "</p>";
   const panel = (t, body) => '<section class="fpanel"><h2>' + e(t) + "</h2>" + body + "</section>";
-  const tile = (title, value, hint = "") =>
-    '<div class="ftile"><small>' +
+  const deltaTone = (value) =>
+    masked || !known(value) || D(T(value, 2)) === 0n ? "" : value > 0n ? "up" : "down";
+  const tile = (title, value, hint = "", delta = null) =>
+    '<div class="ftile' +
+    (deltaTone(delta) ? " " + deltaTone(delta) : "") +
+    '"><small>' +
     (identities.has(title) ? emblem(title, false) : "") +
     e(title) +
     "</small><strong>" +
@@ -2012,12 +2016,20 @@ const Finance = (() => {
                 (a.currency !== doc.settings.base ? note(amount(i.amount)) : ""),
               known(gain)
                 ? '<span class="money-delta ' +
-                  (!masked && gain < 0n ? "down" : "") +
+                  deltaTone(gain) +
                   '">' +
                   e(amount(gain, a.currency)) +
                   "</span>"
                 : e(missing),
-              known(rate) ? e(show(T(rate, 2) + "%")) : cost === 0n ? "No cost base" : "Pending",
+              known(rate)
+                ? '<span class="money-delta ' +
+                  deltaTone(rate) +
+                  '">' +
+                  e(show(T(rate, 2) + "%")) +
+                  "</span>"
+                : cost === 0n
+                  ? "No cost base"
+                  : "Pending",
               tools(button("edit", "Edit", a.id), button("history", "History", a.id)),
             ];
           }),
@@ -2195,6 +2207,7 @@ const Finance = (() => {
     const gains = priced
       .map((i) => M.convert(i.native - i.cost, i.a.currency, doc.settings.base, stats().w.rate))
       .filter(known);
+    const totalGain = gains.length ? M.sum(gains) : null;
     return (
       tiles(
         tile(
@@ -2209,13 +2222,14 @@ const Finance = (() => {
         ),
         tile(
           "Unrealized gain / loss",
-          amount(gains.length ? M.sum(gains) : null),
+          amount(totalGain),
           invested > 0n && !masked
-            ? T(M.div(M.sum(gains) * 100n * M.unit, invested), 2) +
+            ? T(M.div(totalGain * 100n * M.unit, invested), 2) +
                 "% return · " +
                 gains.length +
                 " holdings"
             : "Requires cost and value",
+          totalGain,
         ),
         issues.length
           ? '<button type="button" class="ftile review-trigger" data-fin="reviewHoldings" aria-controls="review-list" aria-expanded="false"><small>Needs review</small><strong>' +
