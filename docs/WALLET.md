@@ -78,6 +78,14 @@ Use the labeled cells in each edit form like a spreadsheet row. More options ret
 
 In + Transaction, select the paying account. In Category or investment, choose the entry starting with Invest and the holding name. Deposits use Transfer. Stocks, funds and gold use Investment purchase. Use grams for gold of the same purity. Select a different holding for a different purity. Charges and quantities belong on the same transaction. Review the before and after balances.
 
-In Plans & suggestions, set current costs for Property, Marriage, Retirement and Education. Property includes Villa and Land. Retirement includes FI. Approve a goal and allocate funds from eligible accounts with current balances. Readiness divides backed allocations by the target at today's prices. It measures earmarked funding, not forecast growth or pension adequacy. A goal with no allocations has zero earmarked. Unknown or stale coverage needs review. Review an earlier goal's target if it was entered in future prices.
+In Plans & suggestions, set current costs for Property, Marriage, Retirement and Education. Property includes Villa and Land. Retirement includes FI. Approve a target to see an automatic estimate. No allocation is required. Confirmed allocations are shown separately.  Review an earlier goal's target if it was entered in future prices.
 
 Holdings below cost appears only for individual negative unrealized gains. Check the valuation date before relying on an alert.
+
+## Automatic goal estimates and overrides
+
+The read-only estimate uses the selected reporting date, currency and saved exchange rate. It deducts negative balances, reserves approved allocations once, and excludes closed, pledged and explicitly ineligible positions. Restricted positions are excluded except for EPF and PPF, which are used only for retirement. Other unassigned balances cover remaining approved targets proportionally, including goals outside the four headline categories. Surplus above targets stays unassigned. Stale valuations are flagged and included at their last known value. Missing asset values are excluded. Missing debt valuations block the automatic estimate.
+
+Choose Override on a goal to approve a manual amount from an eligible account. That goal then uses only confirmed allocations. Edit the amount or remove its last allocation to return to automatic estimates. Estimates never post transactions or change balances.
+
+Fixed deposit return at maturity is (maturity amount − invested principal including posted top-ups) divided by invested principal, expressed as a percentage over the full term. Confirm updated maturity proceeds after a top-up. Net worth and readiness use the current valuation. Select Needs review in Investments to open the affected holdings and choose a specific correction.

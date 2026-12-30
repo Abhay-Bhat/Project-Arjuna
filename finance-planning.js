@@ -185,6 +185,89 @@ const Planning = ((m) => {
       xirr: xirr([...flows, { date: asof, amount: terminal }]),
     };
   }
+  // Read-only planning estimates. Never book a forecast as an actual allocation.
+  function coverage(rows, base, date, days = 31) {
+    const data = active(rows),
+      w = m.worth(data, base, date, days);
+    const allocations = data.filter(
+      (r) => r.kind === "Allocation" && r.status === "Approved" && r.date <= date,
+    );
+    const manual = new Set(allocations.map((a) => a.goal)),
+      byGoal = new Map();
+    let pool = 0n,
+      pension = 0n,
+      excluded = 0,
+      stale = 0,
+      missingDebt = false;
+    for (const i of w.items) {
+      const { a, amount } = i;
+      if (!known(amount)) {
+        if (["Loan", "Card"].includes(a.kind) || i.native < 0n) missingDebt = true;
+        excluded++;
+        continue;
+      }
+      if (amount < 0n) {
+        pool += amount;
+        continue;
+      }
+      if (!amount) continue;
+      const retirement = ["PPF", "EPF"].includes(a.kind);
+      if (
+        ["Loan", "Card"].includes(a.kind) ||
+        a.lien === "Yes" ||
+        a.eligible === "Ineligible" ||
+        (!retirement && a.access === "Restricted") ||
+        a.status === "Closed"
+      ) {
+        excluded++;
+        continue;
+      }
+      const reserved = convert(i.reserved, a.currency, base, w.rate);
+      if (!known(reserved) || amount <= reserved) continue;
+      if (i.stale) stale++;
+      if (retirement) pension += amount - reserved;
+      else pool += amount - reserved;
+    }
+    if (pool < 0n) {
+      pension = pension + pool > 0n ? pension + pool : 0n;
+      pool = 0n;
+    }
+    const candidates = [];
+    for (const g of data.filter(
+      (r) => r.kind === "Goal" && r.status === "Approved" && r.date <= date,
+    )) {
+      const target = convert(D(g.target), g.currency, base, w.rate);
+      if (manual.has(g.id)) {
+        byGoal.set(g.id, { manual: true, funded: goal(data, g, date, w.rate).funded });
+      } else if (target > 0n && !missingDebt) {
+        candidates.push({ g, target, share: 0n });
+      } else byGoal.set(g.id, { manual: false, funded: null });
+    }
+    function split(list, available) {
+      const total = sum(list.map((x) => x.target - x.share));
+      if (!total) return;
+      const budget = available < total ? available : total;
+      let cumulative = 0n,
+        used = 0n;
+      for (const item of list) {
+        cumulative += item.target - item.share;
+        const next = (budget * cumulative) / total;
+        item.share += next - used;
+        used = next;
+      }
+    }
+    split(
+      candidates.filter(({ g }) => ["Retirement", "FI"].includes(g.goalType)),
+      pension,
+    );
+    split(candidates, pool);
+    for (const { g, share } of candidates)
+      byGoal.set(g.id, { manual: false, funded: convert(share, base, g.currency, w.rate) });
+    return { byGoal, pool, pension, excluded, stale, missingDebt, allocations };
+  }
+  function maturityReturn(cost, maturity) {
+    return cost > 0n && known(maturity) ? div((maturity - cost) * 100n * unit, cost) : null;
+  }
   function goal(rows, g, date, rate) {
     const data = active(rows),
       alloc = data.filter(
@@ -288,6 +371,8 @@ const Planning = ((m) => {
       : "Pending";
   }
   return {
+    coverage,
+    maturityReturn,
     emi,
     amortize,
     fd,
