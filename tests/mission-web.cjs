@@ -36,6 +36,7 @@ const assert = require("node:assert/strict");
     await p.locator("dialog").waitFor({ state: "hidden" });
     await p.goto(url + "upsc.html");
     await p.locator("h1").waitFor();
+    assert.equal(await p.locator(".mstabs a svg.study-icon").count(), 15);
     for (const width of [320, 768, 1440]) {
       await p.setViewportSize({ width, height: 850 });
       for (const href of await p

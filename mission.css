@@ -517,7 +517,10 @@
     display: none;
   }
   .mission .msselect {
-    display: block;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
     margin-bottom: var(--space);
   }
   .mission .msselect label {
@@ -542,4 +545,33 @@
   .mission .msperiod button {
     padding-inline: 5px;
   }
+}
+
+.mstabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.study-icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--blue);
+  flex: none;
+}
+.mstabs a:nth-child(3n + 2) .study-icon {
+  color: #0a8177;
+}
+.mstabs a:nth-child(3n) .study-icon {
+  color: #b36118;
+}
+[data-theme="dark"] .mstabs a:nth-child(3n + 2) .study-icon {
+  color: #54d9c2;
+}
+[data-theme="dark"] .mstabs a:nth-child(3n) .study-icon {
+  color: #ffba70;
 }
