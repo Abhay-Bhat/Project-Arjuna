@@ -44,6 +44,8 @@ const assert = require("node:assert/strict");
     const close = () => p.locator("dialog").waitFor({ state: "hidden" });
     const section = async (k) => {
       const nav = p.locator('aside button[data-key="' + k + '"]');
+      if (!(await p.locator(".finance-more").evaluate((el) => el.open)))
+        await p.click(".finance-more>summary");
       await nav.evaluate((el) => {
         if (el.parentElement.tagName === "DETAILS") el.parentElement.open = true;
       });

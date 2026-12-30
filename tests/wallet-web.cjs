@@ -144,7 +144,11 @@ async function fixture() {
           .locator('[data-fin="' + a + '"]')
           .first()
           .click(),
-      go = (k) => p.click('aside [data-key="' + k + '"]'),
+      go = async (k) => {
+        const target = p.locator('aside [data-key="' + k + '"]');
+        if (!(await target.isVisible())) await p.click(".finance-more>summary");
+        await target.click();
+      },
       submit = () => p.click("dialog .primary");
     await click("cloud");
     await p.waitForFunction(() =>
@@ -161,8 +165,21 @@ async function fixture() {
     await p.check("[name=trust]");
     await submit();
     await p.waitForSelector("aside");
-    await p.locator(".money-rank").getByText("Test wallet", { exact: true }).first().waitFor();
+    await p.locator(".fund-strip").getByText("Test wallet", { exact: true }).first().waitFor();
     assert.equal(await p.evaluate(() => row.revision), 1);
+    assert.deepEqual(await p.locator(".finance-tabs button").allTextContents(), [
+      "Accounts",
+      "Investments",
+      "Plans & suggestions",
+    ]);
+    await p.waitForSelector(".balance-plot");
+    await click("prevPeriod");
+    await click("today");
+    await click("addAccount");
+    await p.waitForSelector("dialog [data-key=Card]");
+    await p.keyboard.press("Escape");
+    await go("Assets");
+    assert.equal(await p.locator("[data-fin=value][data-key=bank]").count(), 0);
     await p.waitForSelector(".money-donut");
     await p.waitForSelector(".money-rank button");
     await click("mask");
@@ -210,17 +227,19 @@ async function fixture() {
     assert.equal(await p.inputValue("dialog [name=unitPrice]"), "8");
     await p.keyboard.press("Escape");
     assert((await p.locator("#fbody").innerText()).includes("AED 78.00"));
-    await go("Assets");
-    await openItem("bank");
+    await go("Wallet");
+    await p.click(".fund-strip [data-key=bank]");
     for (const [k, v] of Object.entries({ access: "Liquid", lien: "No", eligible: "Confirmed" }))
       await p.selectOption("dialog [name=" + k + "]", v);
     await approve();
+    await go("Snapshot");
     assert(
       (await p.locator(".ftile").filter({ hasText: "Gross liquidity" }).innerText()).includes(
         "100.00",
       ),
     );
     await go("Plan");
+    await p.waitForSelector(".plan-ideas article");
     assert(
       (await p.locator(".ftile").filter({ hasText: "Eligible cash" }).innerText()).includes(
         "100.00",
@@ -256,14 +275,24 @@ async function fixture() {
     assert((await p.locator("dialog").innerText()).includes("AED 93.50"));
     await p.getByText("Approve change").click();
     await balances.getByText("AED 93.50").waitFor();
+    const totals = await p.locator(".worth-strip").innerText();
+    assert(
+      totals.includes("AED 93.50") &&
+        totals.includes("AED 102.00") &&
+        totals.includes("AED 195.50"),
+    );
+    await go("Assets");
+    assert.equal(await p.locator(".worth-strip").innerText(), totals);
     await go("Plan");
+    assert.equal(await p.locator(".worth-strip").innerText(), totals);
+    await p.waitForSelector(".plan-ideas article");
     assert(
       (await p.locator(".ftile").filter({ hasText: "Eligible cash" }).innerText()).includes(
         "93.50",
       ),
     );
-    await go("Assets");
-    assert.equal(await p.locator("[data-fin=value][data-key=bank]").innerText(), "AED 93.50");
+    await go("Wallet");
+    await p.locator(".fund-strip").getByText("AED 93.50").waitFor();
     await go("Wallet");
     await click("quick");
     await p.selectOption("[name=flow]", "Expense");
@@ -287,7 +316,7 @@ async function fixture() {
     await click("cloud");
     assert.equal(await p.locator("[name=secret]").count(), 0);
     await p.waitForSelector("aside");
-    await p.locator(".money-rank").getByText("Test wallet", { exact: true }).first().waitFor();
+    await p.locator(".fund-strip").getByText("Test wallet", { exact: true }).first().waitFor();
     await go("Wallet");
     await p.getByText("Fixture test purchase", { exact: false }).first().waitFor();
     await p.waitForSelector(".walletlegend svg");
@@ -342,10 +371,10 @@ async function fixture() {
     await p.fill("[name=secret]", legacy.password);
     await p.check("[name=trust]");
     await submit();
-    await p.waitForSelector(".money-donut");
+    await p.waitForSelector(".balance-plot");
     await click("lock");
     await click("cloud");
-    await p.waitForSelector(".money-donut");
+    await p.waitForSelector(".balance-plot");
     assert.equal(await p.evaluate(() => JSON.stringify(row)), before);
     await p.setViewportSize({ width: 390, height: 844 });
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -568,7 +568,7 @@ const Finance = (() => {
     prior = record;
     doc = value;
     masked = !k.who;
-    if (k.who) tab = "Assets";
+    if (k.who) tab = "Wallet";
     asof = day();
     touch();
     if (doc.reminders && window.Notification?.permission === "granted" && warnings().length) {
@@ -1319,35 +1319,186 @@ const Finance = (() => {
           : ""),
     );
   }
+  const cashKinds = ["Account", "Card", "Loan"];
+  const cashPosition = (i) => cashKinds.includes(i.a.kind);
   function walletBalances() {
-    const items = stats().w.items.filter((i) => ["Account", "Card"].includes(i.a.kind));
-    if (masked || !items.length) return "";
-    return panel(
-      "Balances through " + asof,
+    if (masked) return "";
+    const items = stats().w.items.filter(cashPosition);
+    const tones = [
+      "#1276d9",
+      "#008877",
+      "#ac4ac5",
+      "#d67219",
+      "#ce3f65",
+      "#6557cf",
+      "#088eb6",
+      "#49873d",
+    ];
+    return (
       '<div class="fund-strip">' +
-        items
-          .map(
-            (i) =>
-              '<button type="button" data-fin="edit" data-key="' +
-              e(i.a.id) +
-              '">' +
-              emblem(i.a.kind, false) +
-              "<span>" +
-              e(i.a.label) +
-              "</span><strong>" +
-              e(amount(i.native, i.a.currency)) +
+      items
+        .map(({ a, native }, index) => {
+          const icon =
+            a.kind === "Account" && /cash|wallet/i.test(a.accountType || a.label)
+              ? "Wallet"
+              : a.kind;
+          const hint = !known(native)
+            ? "Add statement balance"
+            : a.kind === "Card" && known(a.limit)
+              ? "Debt · available " + amount(D(a.limit) - native, a.currency)
+              : a.kind === "Account"
+                ? a.status === "Closed"
+                  ? "Closed · retained"
+                  : a.lien === "Yes"
+                    ? "Pledged"
+                    : a.accountType || "Balance"
+                : "Outstanding debt";
+          return (
+            '<button type="button" style="--accent:' +
+            tones[index % tones.length] +
+            '" data-fin="edit" data-key="' +
+            e(a.id) +
+            '" title="' +
+            e(a.label) +
+            '">' +
+            emblem(icon, false) +
+            "<span>" +
+            e(a.label) +
+            "</span><strong>" +
+            e(amount(native, a.currency)) +
+            "</strong><small>" +
+            e(hint) +
+            "</small></button>"
+          );
+        })
+        .join("") +
+      '<button type="button" class="new-account" data-fin="addAccount">＋ Add account</button></div>'
+    );
+  }
+  function balanceTrend(start) {
+    const days = Math.max(0, Math.round((Date.parse(asof) - Date.parse(start)) / dayMs));
+    const count = Math.min(30, days);
+    const ledger = rows().filter((r) =>
+      ["Account", "Card", "Loan", "Other asset", "Entry", "FX", "Snapshot"].includes(r.kind),
+    );
+    const pts = Array.from({ length: count + 1 }, (_, n) => {
+      const date = shift(start, count ? Math.round((n * days) / count) : 0);
+      const w = M.worth(ledger, doc.settings.base, date, doc.settings.stale);
+      const accounts = w.items.filter(cashPosition),
+        amounts = accounts.map((i) => i.amount).filter(known);
+      return {
+        date,
+        n: amounts.length ? M.sum(amounts) : null,
+        partial: accounts.length !== amounts.length,
+      };
+    });
+    const valid = pts.filter((p) => known(p.n));
+    if (!valid.length)
+      return panel(
+        "Balance trend",
+        note("Enter a dated balance on an account to start this chart."),
+      );
+    const vals = valid.map((p) => Number(p.n)),
+      lo = Math.min(...vals),
+      hi = Math.max(...vals);
+    let active = false,
+      path = "",
+      dots = "";
+    pts.forEach(({ date, n }, i) => {
+      if (!known(n)) {
+        active = false;
+        return;
+      }
+      const x = 10 + (340 * i) / Math.max(1, count),
+        y = hi === lo ? 63 : 108 - (90 * (Number(n) - lo)) / (hi - lo);
+      path += (active ? "L" : "M") + x + " " + y + " ";
+      active = true;
+      dots +=
+        '<circle cx="' +
+        x +
+        '" cy="' +
+        y +
+        '" r="3"><title>' +
+        date +
+        " · " +
+        e(amount(n)) +
+        "</title></circle>";
+    });
+    const last = pts.at(-1);
+    return panel(
+      "Balance trend",
+      '<strong class="balance-total">' +
+        e(amount(last.n)) +
+        "</strong>" +
+        note(
+          "Bank and cash less credit card and loan debt" +
+            (pts.some((p) => p.partial) ? " · partial balances" : ""),
+        ) +
+        '<svg class="balance-plot" viewBox="0 0 360 125" role="img" aria-label="Account balances through ' +
+        asof +
+        '"><path d="M10 18H350M10 63H350M10 108H350" stroke="var(--line)" stroke-dasharray="4 4"/><path d="' +
+        path +
+        '" stroke="currentColor" stroke-width="2.5" fill="none"/>' +
+        dots +
+        '</svg><div class="plot-labels"><span>' +
+        start +
+        "</span><span>" +
+        asof +
+        "</span></div>" +
+        "<details><summary>View figures</summary>" +
+        table(
+          ["Date", "Known balance"],
+          pts.map((p) => [p.date, e(amount(p.n))]),
+        ) +
+        "</details>",
+    );
+  }
+  function pulse(s, previous) {
+    const scale = [
+      s.income,
+      s.expense,
+      s.saved,
+      previous.income,
+      previous.expense,
+      previous.saved,
+    ].reduce((max, n) => Math.max(max, Math.abs(Number(n))), 1);
+    return panel(
+      "Cash flow",
+      '<div class="pulse">' +
+        [
+          ["Received", "income", "#0ab487"],
+          ["Spent", "expense", "#f27c47"],
+          ["Saved", "saved", "#4788f7"],
+        ]
+          .map(([label, k, color]) => {
+            const n = s[k],
+              prior = previous[k],
+              pct = (100 * Math.abs(Number(n))) / scale;
+            return (
+              '<div><svg viewBox="0 0 104 62" aria-hidden="true"><path d="M7 54a45 45 0 0 1 90 0" stroke="var(--line)"/>' +
+              (known(n) && n !== 0n
+                ? '<path d="M7 54a45 45 0 0 1 90 0" pathLength="100" stroke="' +
+                  (n < 0n ? "#e14e65" : color) +
+                  '" stroke-dasharray="' +
+                  pct +
+                  ' 100"/>'
+                : "") +
+              "</svg><small>" +
+              label +
+              "</small><strong>" +
+              e(amount(n)) +
               "</strong><small>" +
-              (!known(i.native)
-                ? "Enter a statement balance"
-                : i.a.kind === "Card"
-                  ? known(i.a.limit)
-                    ? "Debt · available " + amount(D(i.a.limit) - i.native, i.a.currency)
-                    : "Outstanding debt"
-                  : "Including posted activity") +
-              "</small></button>",
-          )
+              e(known(prior) && known(n) ? (n > prior ? "+" : "") + amount(n - prior) : "—") +
+              "</small></div>"
+            );
+          })
           .join("") +
-        "</div>",
+        "</div>" +
+        note(
+          s.missing
+            ? "Partial totals. Review missing exchange rates."
+            : "Changes vs. preceding period of equal length. Arcs share a scale.",
+        ),
     );
   }
   function duplicateReview() {
@@ -1432,47 +1583,54 @@ const Finance = (() => {
       (r) => r.due && r.due <= day() && !["Complete", "Deferred"].includes(r.status),
     );
     return (
+      walletBalances() +
+      '<div class="account-period">' +
+      tools(
+        button("prevPeriod", "‹ Previous"),
+        pick("range", "Period", ["Day", "Week", "Month", "Quarter", "Year", "Custom"], range),
+        range === "Custom" ? input("fromDate", "From", start, "date") : "",
+        note(start + " – " + asof),
+        button("nextPeriod", "Next ›"),
+        button("today", "Today"),
+      ) +
+      "</div>" +
+      duplicateReview() +
+      (!masked
+        ? '<div class="account-analytics">' +
+          pulse(s, prev) +
+          balanceTrend(start) +
+          expenses(s) +
+          "</div>"
+        : "") +
+      '<div class="account-lower">' +
+      panel("Spending calendar · " + month, cal + note("Select a day to see its transactions.")) +
+      (!masked ? trend() : "") +
+      "</div>" +
       panel(
-        "Daily wallet",
+        "Transactions",
         tools(
+          button("go", "History & imports", "Entry"),
           button("go", "Recurring", "Recurring"),
           button("go", "Reconcile", "Reconciliation"),
           button(
             "closeMonth",
-            (doc.settings.closed || []).includes(asof.slice(0, 7)) ? "Reopen month" : "Close month",
+            (doc.settings.closed || []).includes(month) ? "Reopen month" : "Close month",
           ),
-          button("go", "History & imports", "Entry"),
         ) +
-          tools(
-            pick("range", "Period", ["Day", "Week", "Month", "Quarter", "Year", "Custom"], range),
-            range === "Custom" ? input("fromDate", "From", start, "date") : "",
-            note(start + " to " + asof),
-            button("today", "Today"),
-          ) +
           (due.length
-            ? note("Review recurring items before posting") +
+            ? note("Due for review") +
               tools(...due.map((r) => button("confirm", show(r.label) + " · " + r.due, r.id)))
-            : ""),
+            : "") +
+          txnList(list),
       ) +
-      walletBalances() +
-      duplicateReview() +
-      tiles(
-        tile("Received", amount(s.income)),
-        tile("Spent", amount(s.expense)),
-        tile(
-          "Savings",
-          amount(s.saved),
-          s.missing
-            ? "Missing historical exchange rates"
-            : "Previous " + length + " days · " + amount(prev.saved),
-        ),
-      ) +
-      '<div class="walletgrid">' +
-      panel(month + " · select a day", cal) +
-      expenses(s) +
-      "</div>" +
-      (!masked ? trend() : "") +
-      panel("Transactions", txnList(list))
+      actionItems({ ...stats().w, items: stats().w.items.filter(cashPosition) }) +
+      tools(
+        button("go", "Bank accounts", "Account"),
+        button("go", "Statements & balances", "Snapshot"),
+        button("go", "Credit cards", "Card"),
+        button("go", "Loans", "Loan"),
+        button("go", "Exchange rates", "FX"),
+      )
     );
   }
   const symbols = {
@@ -1733,11 +1891,12 @@ const Finance = (() => {
     const { w } = stats(),
       base = doc.settings.base;
     const shown = w.items
+      .filter((i) => !cashPosition(i))
       .filter(({ a }) => region === "All" || a.currency === (region === "India" ? "INR" : "AED"))
       .sort((a, b) => M.assets.indexOf(a.a.kind) - M.assets.indexOf(b.a.kind));
     return (
       panel(
-        "Accounts & investments",
+        "Investments",
         tools(
           button("region", "All", "All", region === "All"),
           button("region", "India · INR", "India", region === "India"),
@@ -1749,7 +1908,8 @@ const Finance = (() => {
             "Grouped by currency. Balances include posted activity after each snapshot. Deposits awaiting renewal use principal only. Select a value to update it.",
           ) +
           note(quoteMessage) +
-          actionItems(w) +
+          actionItems({ ...w, items: shown }) +
+          investmentTotals(shown) +
           (!masked ? allocation(shown) : "") +
           (shown.length
             ? table(
@@ -1805,9 +1965,184 @@ const Finance = (() => {
               )
             : note("No matching positions.")),
       ) +
-      panel("Record a holding", tools(...M.assets.map((k) => button("add", sectionName(k), k)))) +
-      position(false)
+      panel(
+        "Add investment",
+        tools(
+          ...M.assets
+            .filter((k) => !cashKinds.includes(k))
+            .map((k) => button("add", sectionName(k), k)),
+        ),
+      )
     );
+  }
+  function overviewStrip() {
+    if (masked) return "";
+    const { w } = stats();
+    const subtotal = (include) => {
+      const values = w.items
+        .filter(include)
+        .map((i) => i.amount)
+        .filter(known);
+      return values.length ? M.sum(values) : null;
+    };
+    const metric = (title, total, hint, target, empty) =>
+      '<button type="button" data-fin="go" data-key="' +
+      target +
+      '"><small>' +
+      e(title) +
+      "</small><strong>" +
+      e(empty || amount(total)) +
+      "</strong><small>" +
+      e(hint) +
+      "</small></button>";
+    return (
+      '<section aria-label="Financial position" class="worth-strip">' +
+      metric(
+        w.missing ? "Partial net worth" : "Net worth",
+        w.net,
+        w.missing
+          ? w.missing + (w.missing === 1 ? " missing valuation" : " missing valuations")
+          : "All assets less debt",
+        "Summary",
+      ) +
+      metric(
+        "Account balances",
+        subtotal((i) => i.a.kind === "Account"),
+        "Bank and cash",
+        "Wallet",
+      ) +
+      metric(
+        "Investments",
+        subtotal((i) => !cashPosition(i)),
+        "Known portfolio values",
+        "Assets",
+      ) +
+      metric(
+        "Debt",
+        subtotal((i) => ["Loan", "Card"].includes(i.a.kind)),
+        "Signed balance · cards and loans",
+        "Wallet",
+        w.items.some((i) => ["Loan", "Card"].includes(i.a.kind)) ? "" : "No records",
+      ) +
+      metric("Available for goals", w.free, "Eligible cash after earmarks", "Plan") +
+      "</section>"
+    );
+  }
+  function investmentTotals(items) {
+    const values = items.map((i) => i.amount).filter(known);
+    const priced = items.filter((i) => known(i.native) && known(i.cost));
+    const gains = priced
+      .map((i) => M.convert(i.native - i.cost, i.a.currency, doc.settings.base, stats().w.rate))
+      .filter(known);
+    return tiles(
+      tile(
+        "Known investment value",
+        amount(values.length ? M.sum(values) : null),
+        values.length + " of " + items.length + " valued",
+      ),
+      tile(
+        "Unrealized gain / loss",
+        amount(gains.length ? M.sum(gains) : null),
+        gains.length + " with known costs and values",
+      ),
+      tile(
+        "Needs review",
+        String(items.filter((i) => i.stale || !known(i.amount)).length),
+        "Missing or stale valuations",
+      ),
+    );
+  }
+  function nextSteps(w, b, target) {
+    if (masked) return "";
+    const ideas = [];
+    const add = (title, detail, key, label) =>
+      ideas.push(
+        "<article>" +
+          emblem(key, false) +
+          "<h3>" +
+          e(title) +
+          "</h3>" +
+          note(detail) +
+          button("go", label, key) +
+          "</article>",
+      );
+    const actual = M.savings(rows(), doc.settings.base, asof.slice(0, 7) + "-01", asof);
+    if (!known(b.expense) || !known(b.income))
+      add(
+        "Complete your budget",
+        "Enter monthly income and planned expenses to compare them with posted activity.",
+        "Budget",
+        "Review budget",
+      );
+    else if (actual.missing)
+      add(
+        "Check transaction rates",
+        "Some spending cannot be converted yet. Review exchange rates before comparing totals.",
+        "Wallet",
+        "Review transactions",
+      );
+    else if (known(actual.expense)) {
+      const room = b.expense - actual.expense;
+      add(
+        room < 0n ? "Over budget" : "Monthly spending",
+        amount(room < 0n ? -room : room) +
+          (room < 0n
+            ? " above your plan. Review the largest categories."
+            : " left in your monthly expense budget."),
+        "Wallet",
+        "Explore spending",
+      );
+    } else
+      add(
+        "Track this month",
+        "Post income and expenses to compare with your budget.",
+        "Wallet",
+        "Open accounts",
+      );
+    if (!known(target) || target <= 0n)
+      add(
+        "Set a reserve target",
+        "Mark recurring essentials in your budget to estimate a 12-month reserve.",
+        "Budget",
+        "Choose essentials",
+      );
+    else if (!known(w.free) || w.items.some((i) => i.liquid && (!known(i.free) || i.stale)))
+      add(
+        "Verify accessible cash",
+        "Check the latest balances, eligibility and exchange rates before measuring your reserve.",
+        "Snapshot",
+        "Review balances",
+      );
+    else
+      add(
+        "Reserve coverage",
+        amount(w.free) +
+          " available against " +
+          amount(target) +
+          " planned. " +
+          (w.free < target
+            ? amount(target - w.free) + " remaining."
+            : "Your confirmed cash covers the target."),
+        "Allocation",
+        "Review allocations",
+      );
+    if (w.missing || w.stale)
+      add(
+        "Update your valuations",
+        w.missing + " missing and " + w.stale + " out of date. Check the action items below.",
+        "Snapshot",
+        "Review statements",
+      );
+    else
+      add(
+        "Review your goals",
+        of("Goal").length
+          ? "Check due dates and earmarked amounts before allocating more funds."
+          : "Choose a target, currency and deadline to start tracking progress.",
+        "Goal",
+        "Manage goals",
+      );
+    return panel("Suggested next steps", '<div class="plan-ideas">' + ideas.join("") + "</div>");
   }
   function planning() {
     const { w, b } = stats();
@@ -1820,6 +2155,7 @@ const Finance = (() => {
       .filter((i) => i.free > 0n && !i.stale)
       .sort((a, b) => Number(b.free - a.free))[0];
     return (
+      nextSteps(w, b, target) +
       actionItems(w) +
       panel(
         "Financial planning & goals",
@@ -1846,6 +2182,7 @@ const Finance = (() => {
           ) +
           tools(
             ...[
+              "Budget",
               "Goal",
               "Allocation",
               "Scenario",
@@ -1859,6 +2196,7 @@ const Finance = (() => {
             ].map((k) => button("go", sectionName(k), k)),
           ),
       ) +
+      flows() +
       goalView() +
       (suggestion && !masked
         ? panel(
@@ -3538,14 +3876,14 @@ const Finance = (() => {
             ) + button("lock", "Return to synced Finance"),
           )
         : "") +
-      '<div class="fshell"><aside aria-label="Finance sections">' +
+      '<div class="finance-workspace"><aside aria-label="Finance sections"><div class="finance-tabs">' +
+      menu("Wallet", "Accounts") +
+      menu("Assets", "Investments") +
+      menu("Plan", "Plans & suggestions") +
+      '</div><details class="finance-more"><summary>More tools</summary><div>' +
       menu("Summary", "Overview") +
-      menu("Wallet", "Daily wallet") +
-      menu("Assets", "Accounts & investments") +
-      menu("Plan", "Planning & goals") +
       menu("Guide", "Section guide") +
       Object.entries(simpleNames)
-        .filter(([k]) => k !== "Entry" || !key.who)
         .map(([k, label]) => menu(k, label))
         .join("") +
       menu("Reports") +
@@ -3566,14 +3904,9 @@ const Finance = (() => {
             "</details>",
         )
         .join("") +
-      '</aside><div id="fbody" aria-live="polite"></div></div>';
-    const side = q(".fshell aside");
-    const selected = side.querySelector('[aria-current="page"]');
-    if (selected && matchMedia("(max-width:900px)").matches)
-      side.scrollTop = Math.max(
-        0,
-        selected.getBoundingClientRect().top - side.getBoundingClientRect().top - 60,
-      );
+      "</div></details></aside>" +
+      overviewStrip() +
+      '<div id="fbody" aria-live="polite"></div></div>';
     const body = q("#fbody");
     try {
       body.innerHTML =
@@ -3701,6 +4034,33 @@ const Finance = (() => {
       const group = M.duplicateGroups(rows()).find((g) => g.some((r) => r.id === v));
       if (group && !masked) return modal("Compare possible duplicates", txnList(group));
       return;
+    }
+    if (a === "addAccount")
+      return modal(
+        "Add account",
+        tools(
+          button("quick", "Bank or cash account", "Account", true),
+          button("add", "Credit card", "Card"),
+          button("add", "Loan", "Loan"),
+        ),
+      );
+    if (a === "prevPeriod" || a === "nextPeriod") {
+      const dir = a === "prevPeriod" ? -1 : 1;
+      const start = windowStart();
+      if (range === "Custom") {
+        const n = Math.round((Date.parse(asof) - Date.parse(start)) / dayMs) + 1;
+        fromDate = shift(start, dir * n);
+        asof = shift(asof, dir * n);
+      } else if (range === "Day") asof = shift(asof, dir);
+      else if (dir < 0) asof = shift(start, -1);
+      else if (range === "Week") asof = shift(start, 13);
+      else {
+        const months = { Month: 1, Quarter: 3, Year: 12 }[range];
+        asof = new Date(Date.UTC(+start.slice(0, 4), +start.slice(5, 7) - 1 + 2 * months, 0))
+          .toISOString()
+          .slice(0, 10);
+      }
+      return render();
     }
     if (a === "category")
       return modal(
