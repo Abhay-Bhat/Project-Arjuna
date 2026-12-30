@@ -251,6 +251,20 @@ async function fixture() {
     }
     await go("Wallet");
     await click("quick");
+    await p.selectOption("[name=flow]", "Transfer");
+    await p.selectOption("[name=to]", "share");
+    assert.equal(await p.inputValue("[name=flow]"), "Investment purchase");
+    assert.equal(await p.inputValue("[name=investment]"), "share");
+    assert(await p.isVisible("[name=quantity]"));
+    await p.selectOption("[name=flow]", "Transfer");
+    await p.selectOption("[name=to]", "pension");
+    await p.fill("[name=label]", "Retirement transfer");
+    await p.fill("[name=amount]", "10");
+    await submit();
+    const preview = await p.locator("dialog").innerText();
+    for (const value of ["90.00", "88.00", "202.00"]) assert(preview.includes(value));
+    await p.keyboard.press("Escape");
+    await click("quick");
     await p.selectOption("[name=flow]", "Expense");
     await p.fill("[name=label]", "Fixture test purchase");
     await p.fill("[name=amount]", "4.50");
