@@ -124,3 +124,34 @@ assert.equal(p.fi(D(1000), D(5), 0n, 1), D(20000));
 console.log(
   "Ledger, fixed point, FX, reconciliation, travel, funding, dated forecast, debt, lots and performance passed",
 );
+
+{
+  const other = make("Goal", "other", { goalType: "Education", target: "50", status: "Approved" });
+  const retirement = make("Goal", "ret", {
+    goalType: "Retirement",
+    target: "80",
+    status: "Approved",
+  });
+  const pension = make("EPF", "epf", { access: "Restricted" });
+  const deposit = make("Snapshot", "p", { account: "epf", amount: "80" });
+  const pool = [a, snap, goal, other, pension, deposit, retirement];
+  const auto = p.coverage(pool, "AED", a.date);
+  assert.equal(auto.byGoal.get("ret").funded, D(80));
+  assert.equal(auto.byGoal.get("g").funded, D(75));
+  assert.equal(auto.byGoal.get("other").funded, D(25));
+  const fixed = p.coverage([...pool, earmark], "AED", a.date);
+  assert.equal(fixed.byGoal.get("g").funded, D(20));
+  assert.equal(fixed.byGoal.get("other").funded, D(50));
+  assert.equal(fixed.pool, D(80));
+  assert.equal(p.coverage([...pool, b], "AED", a.date).byGoal.get("g").funded, null);
+  const debt = make("Snapshot", "due", { account: "b", amount: "200", currency: "INR" });
+  assert.equal(p.coverage([...pool, b, debt, rate], "AED", a.date).byGoal.get("g").funded, D(60));
+  assert.equal(
+    p.coverage([...pool, { ...earmark, deleted: true }], "AED", a.date).byGoal.get("g").funded,
+    D(75),
+  );
+  assert.equal(p.maturityReturn(D(200), D(230)), D(15));
+  assert.equal(p.maturityReturn(D(200), D(190)), D(-5));
+  assert.equal(p.maturityReturn(D(200), null), null);
+  assert.equal(p.maturityReturn(0n, D(200)), null);
+}
