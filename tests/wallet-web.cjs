@@ -465,6 +465,17 @@ async function fixture() {
         },
         {
           ...entry,
+          id: "other-opening",
+          kind: "Snapshot",
+          account: "second",
+          label: "Other opening",
+          date: "2024-01-01",
+          amount: "10",
+          status: "Reported",
+          history: [],
+        },
+        {
+          ...entry,
           id: "between",
           label: "Between accounts",
           flow: "Transfer",
@@ -511,6 +522,48 @@ async function fixture() {
     await p.waitForFunction(() =>
       document.querySelector("#wallet-sync").textContent.includes("Synced"),
     );
+    const entryCopy = () =>
+      p.evaluate(async (recovery) => {
+        const { doc } = await PrivateSync.unlock(
+          { id: row.owner, hash: row.email_digest },
+          { current: row.envelope, version: row.revision },
+          null,
+          recovery,
+        );
+        return JSON.stringify(doc.rows.filter((r) => r.kind === "Entry"));
+      }, recovery);
+    const beforeEntries = await entryCopy();
+    for (const [id, other] of [
+      ["bank", "second"],
+      ["second", "bank"],
+    ]) {
+      const otherBalance = await p
+        .locator(".fund-strip [data-key=" + other + "] strong")
+        .innerText();
+      await p.click(".fund-strip [data-key=" + id + "]");
+      await p.click("dialog [data-fin=edit][data-key=" + id + "]");
+      await p.getByText("Delete account", { exact: true }).click();
+      await p.getByText("Move to Trash", { exact: true }).click();
+      await p.waitForSelector("dialog", { state: "hidden" });
+      assert.equal(await entryCopy(), beforeEntries);
+      assert.equal(await p.locator(".fund-strip [data-key=" + id + "]").count(), 0);
+      assert.equal(
+        await p.locator(".fund-strip [data-key=" + other + "] strong").innerText(),
+        otherBalance,
+      );
+      const transfer = p.locator("#fbody tr").filter({ hasText: "Between accounts" });
+      assert.equal(await transfer.count(), 1);
+      assert((await transfer.innerText()).includes("(deleted)"));
+      await click("quick");
+      assert.equal(await p.locator("dialog [name=account] option[value=" + id + "]").count(), 0);
+      await p.keyboard.press("Escape");
+      await go("Trash");
+      await p.click("[data-fin=recover][data-key=" + id + "]");
+      await p.waitForSelector("[data-fin=recover][data-key=" + id + "]", { state: "detached" });
+      await go("Wallet");
+      await p.waitForSelector(".fund-strip [data-key=" + id + "]");
+      assert.equal(await entryCopy(), beforeEntries);
+    }
     await go("Settings");
     await click("forget");
     await click("cloud");
