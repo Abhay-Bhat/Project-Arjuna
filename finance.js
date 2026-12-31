@@ -117,7 +117,13 @@ const Finance = (() => {
   }
   const rows = () => liveIndex().list;
   const find = (id) => liveIndex().byId.get(id);
-  const of = (k) => rows().filter((r) => r.kind === k);
+  const hiddenAccountRow = (r) =>
+    r.archivedAt || (r.kind === "Recurring" && find(r.account)?.archivedAt);
+  const of = (k) => rows().filter((r) => r.kind === k && !hiddenAccountRow(r));
+  const accountName = (id) => {
+    const a = find(id);
+    return a?.archivedAt ? a.label + " (deleted)" : a?.label;
+  };
   const sources = [
     [
       "India",
@@ -766,6 +772,7 @@ const Finance = (() => {
     if (S.refs[name]) {
       const choices = rows().filter(
         (r) =>
+          (!hiddenAccountRow(r) || (k === "Entry" && r.id === x)) &&
           S.refs[name].includes(r.kind) &&
           (!(k === "Entry" && name === "account") || ["Account", "Card"].includes(r.kind)) &&
           r.id !== v.id &&
@@ -920,13 +927,13 @@ const Finance = (() => {
   }
   function trash() {
     const deleted = doc.rows
-      .filter((r) => r.deleted)
-      .sort((a, b) => b.deleted.localeCompare(a.deleted));
+      .filter((r) => (r.deleted && !r.removedWith) || r.archivedAt)
+      .sort((a, b) => (b.deleted || b.archivedAt).localeCompare(a.deleted || a.archivedAt));
     return panel(
       "Trash",
       note(
         sectionHelp.Trash +
-          " Items here are excluded from totals. Restore linked accounts before their transactions.",
+          " Removed accounts keep their linked transactions in the ledger. Restore an account to bring back its balances and schedules.",
       ) +
         (!deleted.length
           ? note("Trash is empty.")
@@ -938,10 +945,12 @@ const Finance = (() => {
                   e(r.label),
                   e(sectionName(r.kind)),
                   e(r.date),
-                  e(r.deleted.slice(0, 10)),
+                  e((r.deleted || r.archivedAt).slice(0, 10)),
                   tools(
                     button("recover", "Restore", r.id),
-                    button("purge", "Delete permanently", r.id),
+                    r.archivedAt
+                      ? note("Kept for linked history")
+                      : button("purge", "Delete permanently", r.id),
                   ),
                 ]),
               )),
@@ -1621,10 +1630,10 @@ const Finance = (() => {
                     ? note("After reporting date")
                     : ""),
               e(show(r.label)) + " · " + e(r.flow),
-              e(show(find(r.account)?.label)) +
-                (r.to ? " → " + e(show(find(r.to)?.label)) : "") +
+              e(show(accountName(r.account))) +
+                (r.to ? " → " + e(show(accountName(r.to))) : "") +
                 (r.investment || r.counterpart
-                  ? " · " + e(show(find(r.investment || r.counterpart)?.label))
+                  ? " · " + e(show(accountName(r.investment || r.counterpart)))
                   : ""),
               masked ? e(show(r.category)) : emblem(r.category || "Uncategorised"),
               (masked ? "" : emblem(r.flow, false)) +
@@ -2799,6 +2808,7 @@ const Finance = (() => {
   }
   function edit(k, old, defaults = {}, quick = false) {
     const data = old || defaults;
+    check(!data.archivedAt, "Restore this account from Trash first.");
     check(!masked, "Reveal values to edit records.");
     const token = epoch;
     form(
@@ -2809,7 +2819,7 @@ const Finance = (() => {
             "Leave unknown figures blank. Do not enter credentials, full card numbers or government IDs.",
           ) +
             (M.assets.includes(k) ? balanceFields(k, old) : "") +
-            (k === "Entry" && data.recurring
+            (k === "Entry" && data.recurring && !find(data.account)?.archivedAt
               ? '<label class="balance-confirm"><input type="checkbox" name="applyFuture"> Also update future payments on this schedule. Earlier payments stay unchanged.</label>'
               : "") +
             (k === "Snapshot"
@@ -3507,13 +3517,48 @@ const Finance = (() => {
         "A batch row was edited. Review and delete individually.",
       );
     check(!masked, "Select Reveal before deleting records.");
+    const accounts = new Set(
+      batch ? [] : list.filter((r) => cashKinds.includes(r.kind)).map((r) => r.id),
+    );
+    if (accounts.size) {
+      const dependants = rows().filter(
+        (r) =>
+          accounts.has(r.account) &&
+          ["Snapshot", "Allocation", "Statement", "Reconciliation"].includes(r.kind),
+      );
+      list = [...new Set([...list, ...dependants])];
+    }
     const links = linkedTo(list, rows());
-    if (links.length) return explainLinks(links);
+    const removedIds = new Set(list.map((r) => r.id));
+    const kept = new Set(
+      list
+        .filter(
+          (r) =>
+            accounts.has(r.account) &&
+            ["Allocation", "Statement", "Reconciliation"].includes(r.kind),
+        )
+        .map((r) => r.account),
+    );
+    const blocked = links.filter((r) => {
+      const refs = Object.keys(S.refs)
+        .map((k) => r[k])
+        .filter((id) => removedIds.has(id));
+      if (refs.some((id) => !accounts.has(id))) return true;
+      refs.forEach((id) => kept.add(id));
+      return false;
+    });
+    if (blocked.length) return explainLinks(blocked);
     form(
       batch
         ? "Roll back import"
         : "Delete " + (list.length === 1 ? "record?" : list.length + " records?"),
-      note("These records will leave your totals. You can restore them from Trash.") +
+      note(
+        accounts.size
+          ? "Remove the account balance and release its goal allocations. Transactions retained: " +
+              links.filter((r) => r.kind === "Entry").length +
+              ". Transfers still count on the other account. Recurring payments pause until you restore the account from Trash."
+          : "These records will leave your totals. You can restore them from Trash.",
+      ) +
         table(
           ["Record", "Section", "Date"],
           list.map((r) => [e(r.label), e(sectionName(r.kind)), e(r.date)]),
@@ -3524,8 +3569,16 @@ const Finance = (() => {
           (d) => {
             const deletedAt = stamp();
             for (const r of d.rows)
-              if (list.some((x) => x.id === r.id)) {
-                r.deleted = deletedAt;
+              if (removedIds.has(r.id)) {
+                if (kept.has(r.id)) {
+                  r.archivedAt = deletedAt;
+                  r.beforeArchive = { status: r.status, retain: r.retain ?? null };
+                  r.status = "Closed";
+                  r.retain = "No";
+                } else {
+                  r.deleted = deletedAt;
+                  if (kept.has(r.account)) r.removedWith = r.account;
+                }
                 r.version++;
               }
             if (batch) d.batches.find((b) => b.id === batch).reversed = stamp();
@@ -3565,6 +3618,7 @@ const Finance = (() => {
   function warnings() {
     const alerts = [];
     for (const r of rows()) {
+      if (hiddenAccountRow(r)) continue;
       if (
         r.due &&
         r.due <= new Date(Date.parse(day()) + dayMs * 30).toISOString().slice(0, 10) &&
@@ -4885,7 +4939,7 @@ const Finance = (() => {
       );
     if (a === "recover")
       return change("Restore archived record", (d) => {
-        const r = d.rows.find((x) => x.id === v && x.deleted);
+        const r = d.rows.find((x) => x.id === v && (x.deleted || x.archivedAt));
         check(r && !masked, "Reveal the deleted record first.");
         for (const field of Object.keys(S.refs)) {
           const parent = d.rows.find((x) => x.id === r[field] && x.deleted);
@@ -4894,7 +4948,18 @@ const Finance = (() => {
             parent ? "Restore " + sectionName(parent.kind) + " · " + parent.label + " first." : "",
           );
         }
-        if (cashKinds.includes(r.kind))
+        if (r.archivedAt) {
+          r.status = r.beforeArchive.status;
+          r.retain = r.beforeArchive.retain;
+          delete r.beforeArchive;
+          delete r.archivedAt;
+          for (const child of d.rows)
+            if (child.removedWith === r.id) {
+              delete child.deleted;
+              delete child.removedWith;
+              child.version++;
+            }
+        } else if (cashKinds.includes(r.kind))
           for (const child of d.rows) {
             if (
               child.kind === "Snapshot" &&
