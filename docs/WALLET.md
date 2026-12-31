@@ -74,7 +74,7 @@ Gain equals current value less remaining invested cost. Return divides that gain
 
 ## Editing and funding
 
-Use the labeled cells in each edit form like a spreadsheet row. More options retains the less common fields. Review changes before approving. In Accounts, open a card and choose Delete account, Delete card or Delete loan. Confirm the exact records. The account and its balance snapshots go to Trash together. Restore the account to recover its grouped snapshots. Linked transactions and allocations block deletion until reassigned or removed.
+Use the labeled cells in each edit form like a spreadsheet row. More options retains the less common fields. Review changes before approving. In Accounts, open a card, select Edit and choose Delete account, Delete card or Delete loan. Review the list and confirm Move to Trash. The balance leaves current totals. Linked transactions remain in Transactions with the deleted account name. Transfers still affect the other account and investment purchases still affect holdings. Recurring payments pause and goal allocations are released. Under More tools → Trash, restore the account to restore its grouped records and resume schedules. An account retained for history cannot be permanently purged while archived.
 
 In + Transaction, select the paying account. In Category or investment, choose the entry starting with Invest and the holding name. Deposits use Transfer. Stocks, funds and gold use Investment purchase. Use grams for gold of the same purity. Select a different holding for a different purity. Charges and quantities belong on the same transaction. Review the before and after balances.
 

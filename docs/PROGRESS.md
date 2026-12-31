@@ -125,3 +125,7 @@ Local SVG icons distinguish Finance metrics, payment categories, goals and all 1
 ## Account transaction history
 
 Account cards open all linked entries and reuse the shared edit, review and save flow. No new tables, financial data or account-specific copies. Browser fixtures verify preselection, global visibility, transfer membership, isolation, editing and deletion controls. Exercise reversing a transfer. Which views must reflect a change to its destination?
+
+## Preserve transactions on account removal
+
+Accounts with linked records retain a closed reference in the encrypted wallet. Trash restores the prior account status and associated balances, allocations and statements. The transaction ledger is unchanged. No database migration or automatic wallet rewrite. Synthetic browser tests compare encrypted wallet contents after decryption before removal, after removal and after restoration, including both ends of a transfer. Exercise tracing a transfer after its source account leaves current totals. What would break if the source ID were discarded?
